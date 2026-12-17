@@ -8,6 +8,7 @@ button, input, select{font:inherit}
 .nav-item:hover, .nav-item.active{color:var(--text)}
 .status-dot{border-radius:999px;background:var(--green)}
 .status-dot.running{background:var(--amber)}
+#fantasyStability.needs-review{color:var(--amber);border-left:3px solid currentColor;padding-left:10px}
 .main{display:flex;flex-direction:column;min-height:0}
 .topbar{justify-content:space-between}
 .eyebrow{color:var(--muted);font-size:12px;text-transform:uppercase}
@@ -244,6 +245,16 @@ input[type=range]{border:0;background:transparent;height:18px;min-height:18px;cu
 .insight-list p:last-child{border:0}
 .compare-controls{display:flex;gap:14px;align-items:flex-end;margin:23px 0}
 .compare-controls label{flex:1;min-width:0}
+.comparison-display-controls{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0 8px}
+.comparison-display-controls label{flex:0 1 190px}
+#comparisonTable{margin-top:10px}
+#comparisonTable tbody th{position:static;background:none}
+.comparison-bar-cell{width:30%;min-width:100px}
+.comparison-bar{position:relative;height:12px;background:var(--panel-2);border-radius:2px}
+.comparison-bar::before{content:"";position:absolute;inset:-2px auto -2px 50%;border-left:1px solid var(--muted)}
+.comparison-bar span{position:absolute;height:8px;top:2px;border-radius:2px}
+.comparison-bar .negative{right:50%;background:var(--violet)}
+.comparison-bar .positive{left:50%;background:var(--blue)}
 summary{cursor:pointer}
 details>div{margin-top:12px}
 .session-banner{border-radius:6px}
@@ -437,6 +448,63 @@ summary{font-size:13px;color:var(--text-2);text-transform:none}
 .definition-list>div{padding:8px 0;border-color:var(--line-soft)}
 .definition-list dt{color:var(--subtle)}
 .definition-list dd{color:var(--text)}
+.fantasy-strategy .panel-header,.fantasy-strategy .actions{flex-wrap:wrap}
+.fantasy-strategy fieldset{min-width:0;display:flex;gap:8px 18px;flex-wrap:wrap;border:1px solid var(--line);padding:10px 14px;margin:0}
+.fantasy-strategy legend,.fantasy-strategy label{font-size:13px;color:var(--text-2)}
+.fantasy-strategy label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.fantasy-strategy label:has(input:checked){color:var(--muted);text-decoration:line-through}
+.fantasy-strategy .footnote{margin:9px 0;line-height:1.45}
+.fantasy-strategy h3{margin:16px 0 8px;font-size:15px}
+.fantasy-strategy details{border-top:1px solid var(--line);padding:12px 0 0;margin-top:12px}
+.fantasy-strategy summary{cursor:pointer;font-weight:600;font-size:14px}
+.strategy-summary{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 12px;background:var(--surface);border-left:3px solid var(--blue);font-size:14px;overflow-wrap:anywhere}
+.strategy-summary span{color:var(--text-2)}
+.strategy-summary[data-example=true]{border-color:var(--amber)}
+#fantasyStrategyChips,#fantasyStrategySteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fantasy-strategy article{padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.fantasy-strategy article p{color:var(--text-2);margin-top:5px}
+.fantasy-strategy article strong{display:block;font-size:15px}
+.fantasy-strategy article small{color:var(--muted);font-size:12px}
+#fantasyStrategySteps article:first-child{border-top:2px solid var(--blue)}
+#fantasyStrategyChips article[data-pick=true]{border-color:var(--green)}
+#fantasyStrategyChips article[data-pick=true] strong{color:var(--green)}
+@media(max-width:980px){#fantasyStrategyChips,#fantasyStrategySteps{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}}
+.fantasy-readiness{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px 18px}
+.fantasy-readiness>div{display:block;border:0;padding:4px 0}
+.fantasy-readiness dd{text-align:left;margin-top:3px}
+.fantasy-sprint-default{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:10px 0;padding:10px 12px;border-inline-start:3px solid var(--blue);background:var(--line-soft);color:var(--text)}
+.fantasy-sprint-default span{color:var(--text-2);font-size:12px}
+.fantasy-transfer-risk{margin:12px 0;padding:12px;border:1px solid var(--line);background:var(--surface)}
+.fantasy-transfer-risk summary{cursor:pointer;font-weight:700}
+#fantasyRiskFilters{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:12px 0;padding:12px;border:1px solid var(--line);min-width:0}
+#fantasyRiskFilters legend{font-weight:700;padding:0 6px}
+#fantasyRiskFilters label{display:flex;gap:6px;align-items:center;font-size:13px}
+#fantasyRiskFilters input[type=number]{width:78px}
+.fantasy-transfer-risk-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.fantasy-transfer-risk-row{min-width:0;padding:12px;border:1px solid var(--line);background:var(--panel)}
+.fantasy-transfer-risk-row h3{margin:0 0 8px}
+.fantasy-transfer-risk-row .footnote{margin:8px 0 0}
+.fantasy-transfer-risk-bar{display:flex;height:8px;overflow:hidden;border-radius:2px;background:var(--line)}
+.fantasy-transfer-risk [data-outcome="loss"]{--outcome:var(--accent-text)}
+.fantasy-transfer-risk [data-outcome="tie"]{--outcome:var(--subtle)}
+.fantasy-transfer-risk [data-outcome="win"]{--outcome:var(--green)}
+.fantasy-transfer-risk-bar span,.fantasy-transfer-risk-legend li::before{background:var(--outcome)}
+.fantasy-transfer-risk-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+.fantasy-transfer-risk-legend li::before{content:'';display:inline-block;width:7px;height:7px;margin-inline-end:4px;border-radius:2px;vertical-align:1px}
+#fantasyDecisionTable .fantasy-default-lineup td{background:var(--line-soft)}
+#fantasyDecisionTable .fantasy-default-lineup td:first-child{border-inline-start:3px solid var(--blue);font-weight:700}
+.fantasy-evidence > summary{font:700 1.35rem var(--f-display);cursor:pointer}
+.fantasy-evidence-totals{display:flex;flex-wrap:wrap;gap:0 24px;border-top:2px solid var(--blue);border-bottom:1px solid var(--line);padding:10px 0}
+.fantasy-evidence-totals > div{display:flex;align-items:baseline;gap:9px}
+.fantasy-evidence-totals strong{font:700 1.55rem var(--f-display);font-variant-numeric:tabular-nums}
+.fantasy-evidence-totals span{color:var(--muted)}
+.fantasy-evidence-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px}
+.fantasy-evidence-controls select{width:auto;max-width:100%}
+.fantasy-evidence-controls p{margin:0}
+.fantasy-evidence-issues{margin:12px 0 0;padding-left:20px;color:var(--text-2)}
+.fantasy-evidence-issues li + li{margin-top:4px}
+.fantasy-evidence [tabindex="0"]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#fantasyEvidencePractice h3{margin:18px 0 4px;font:700 1.18rem var(--f-display)}
 .weather-preview{min-height:0}
 .forecast-summary{margin:12px 0}
 .forecast-summary>strong{font-size:24px}
@@ -625,6 +693,20 @@ summary{font-size:13px;color:var(--text-2);text-transform:none}
 body.no-run #view-championship .result-metrics{display:grid}
 #view-fantasy .form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}
 #view-fantasy .form-grid label{display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--muted)}
+.fantasy-starting .panel-header{margin-bottom:0}
+#view-fantasy .fantasy-starting .form-grid{max-width:860px;margin:14px 0;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr)}
+@media(max-width:700px){#view-fantasy .fantasy-starting .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.fantasy-starting .form-grid input,.fantasy-starting .form-grid select{width:100%;min-width:0}
+.fantasy-starting-roster{display:grid;gap:12px;margin-bottom:14px}
+.fantasy-starting-roster h3{margin:0 0 4px;font-size:13px;color:var(--text-2)}
+.fantasy-starting-roster ul{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.fantasy-starting-roster li{padding:4px 9px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);overflow-wrap:anywhere}
+.fantasy-starting-roster small{margin-left:5px;color:var(--accent-text)}
+.fantasy-starting-roster li[data-inactive] small,.fantasy-starting-warning{color:var(--amber)}
+.fantasy-starting details label,.fantasy-starting details input{display:block;margin-top:8px}
+.fantasy-starting details input{width:min(100%,440px)}
+.fantasy-starting-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.fantasy-starting-actions .footnote{margin:0}
 #view-fantasy select{width:100%;min-width:0}
 #view-fantasy .table-wrap{max-height:520px;overflow:auto}
 #fantasyArchivePath{overflow-wrap:anywhere}
