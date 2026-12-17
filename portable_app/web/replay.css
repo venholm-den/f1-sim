@@ -92,6 +92,9 @@
 .replay-pins .pin.pit{background:var(--blue);opacity:.7}
 .replay-keys{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;color:var(--subtle);font-size:12px}
 .replay-keys kbd{display:inline-block;min-width:18px;margin-right:2px;padding:1px 5px;border:1px solid var(--line);background:var(--panel-2);color:var(--text-2);font:600 11px var(--f-ui);text-align:center}
+.replay-event-controls{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.replay-event-controls select{flex:1;width:auto;min-width:0;min-height:34px;padding:5px 10px}
+.replay-event-controls button{flex:0 0 34px;min-width:34px;min-height:34px;padding:0}
 .replay-events{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto}
 .replay-events li.empty{color:var(--subtle);font-size:13px;padding:8px 0}
 .replay-event{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 10px;width:100%;padding:7px 8px;border:0;border-left:3px solid var(--line);border-radius:0;background:transparent;color:var(--text-2);text-align:left;font-size:13px;min-height:0}
@@ -107,3 +110,55 @@
 .replay-event.past{opacity:.55}
 .replay-event.current{opacity:1;background:var(--red-tint)}
 @media (prefers-reduced-motion:reduce){.replay-events{scroll-behavior:auto}}
+
+/* Race Theatre keeps the original map and timing controls on one playhead. */
+#view-replay [hidden]{display:none!important}
+.replay-stage{min-width:0;align-self:start}
+#theatreTools,.rideRow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:12px 0}
+#theatreTools :is(select,button),.rideRow :is(input,select,button){width:auto;min-height:32px;padding:5px 10px;font-size:13px;max-width:100%}
+#theatreTools [aria-pressed=true]{color:var(--green);border-color:currentColor}
+#rideDriver{flex:1;min-width:118px}
+#rideScreen{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:16/9;background:linear-gradient(#4488ba,#a0c6de 23%,#e3e7e2 43%,#9ba980 44%);color:white;border-radius:7px;container-type:inline-size}
+#rideScreen :is(canvas,video),#rideGap{position:absolute;inset:0;width:100%;height:100%}
+#rideScreen video{background:#090c13;object-fit:contain}
+#rideGap{display:grid;place-items:center;text-align:center;background:#141a28;z-index:2;padding:24px;color:#d7dae6}
+#rideBadge,#rideCall{position:absolute;top:4%;left:2.5%;border-left:4px solid var(--team);background:#0b1020e8;padding:6px 12px;font:650 clamp(11px,1.85cqw,18px) var(--f-display);letter-spacing:.045em;white-space:pre;transform:skew(-5deg)}
+#rideCall{left:auto;right:2.5%;border-color:#72e3c5}
+#rideDash{position:absolute;bottom:1.8%;left:50%;transform:translateX(-50%);background:#0c111bf7;border:2px solid #303541;border-radius:1.1cqw;box-shadow:0 0 0 .85cqw #131722,0 0 0 1cqw #383c47;padding:.72cqw 1.3cqw;width:26cqw;text-align:center;font:600 1.5cqw var(--f-display);font-variant-numeric:tabular-nums;line-height:1.05}
+#rideSpeed{font-size:4cqw;font-style:italic}
+#rideGear{float:left;font-size:5.1cqw;line-height:1.14;color:#ffee9f;border-right:1px solid #40485a;padding-right:.9cqw;min-width:5.3cqw}
+#rideRPM{display:block;font:500 1.5cqw var(--f-ui);color:#c9d4ed}
+#rideRev{height:.7cqw;margin-bottom:.3cqw;background:linear-gradient(90deg,#60eeab 45%,#ff5d50 45% 75%,#86b4ff 75%);mask:repeating-linear-gradient(90deg,black 0 5%,transparent 5% 6.66%)}
+.pedals{margin-top:.5cqw;display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#353b48;height:.63cqw}
+#rideBrake{background:#ff534c;justify-self:end}
+#rideThrottle{background:#52e1ac}
+#rideScreen[data-camera=cockpit] #rideDash{display:none}
+#rideScreen:not([data-camera=cockpit]) #rideDash{left:auto;right:3%;bottom:5%;transform:scale(.76);transform-origin:right bottom}
+#rideMedia{margin:12px 0;border-block:1px solid var(--line);padding:10px 0;color:var(--muted);font-size:13px}
+#rideMedia summary{cursor:pointer;color:var(--text-2)}
+#rideMedia p{font-size:12px;margin:0 0 6px}
+#rideMedia input[type=number]{width:100px}
+#rideMedia input[type=file]{max-width:220px}
+.replay-pins .pin.radio{background:#52e1ac;height:5px}
+.replay-stage.rideWide{position:fixed;inset:0;z-index:1000;background:var(--bg);overflow:auto;border-radius:0;padding:10px 2vw}
+.rideWide :is(#rideScreen,#replayTrack){max-width:calc((100vh - 175px)*1.777);margin:auto;aspect-ratio:16/9}
+.rideWide #theatreTools{margin:6px auto;max-width:1000px}
+.rideWide :is(.panel-header,.replay-keys){display:none}
+@media(max-width:760px){
+  .replay-controls .replay-scrub{order:-1;flex-basis:100%}
+  .replay-controls .replay-clock{min-width:0}
+  .replay-picker-row{flex-wrap:wrap}
+  #rideCall{top:25%}
+  #rideDash{transform:translateX(-50%) scale(1.25);transform-origin:bottom}
+  #rideScreen{aspect-ratio:1.45}
+}
+#rideBattles{margin:12px 0;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--text-2)}
+#rideBattles summary{cursor:pointer}
+#rideBattles small{color:var(--muted);font-size:12px}
+#rideCompare{font-size:15px;font-variant-numeric:tabular-nums;font-weight:600}
+#rideCompare:empty{display:none}
+#rideInset{position:absolute;width:17%;height:22%;right:2%;top:4%;filter:drop-shadow(0 1px 3px #000b)}
+#rideInset path{stroke:#fff;stroke-width:2.5;fill:none;vector-effect:non-scaling-stroke}
+#rideInset circle{fill:var(--team);stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+#rideCall{top:28%;font-size:clamp(10px,1.6cqw,16px)}
+@media(max-width:600px){#rideInset{display:none}}
