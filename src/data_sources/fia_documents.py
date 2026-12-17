@@ -43,10 +43,10 @@ FIA_DOCUMENT_COLUMNS = [
 ]
 
 FIA_DOCUMENTS_BASE_URL = "https://www.fia.com"
-FIA_F1_DOCUMENTS_SEASON_URL_TEMPLATE = (
-    "https://www.fia.com/documents/championships/"
-    "fia-formula-one-world-championship-14/season/season-{year}-{season_id}"
+FIA_F1_DOCUMENTS_URL = (
+    f"{FIA_DOCUMENTS_BASE_URL}/documents/championships/fia-formula-one-world-championship-14"
 )
+FIA_F1_DOCUMENTS_SEASON_URL_TEMPLATE = FIA_F1_DOCUMENTS_URL + "/season/season-{year}-{season_id}"
 FIA_F1_SEASON_IDS = {
     2019: 971,
     2020: 1059,
@@ -284,6 +284,34 @@ def fia_f1_documents_url(year: int, season_id: int | None = None) -> str:
     )
 
 
+def discover_fia_f1_documents_url(year: int, html: str) -> str | None:
+    """Use the verified championship selector for newly published seasons."""
+    archive_path = re.escape(urlparse(FIA_F1_DOCUMENTS_URL).path)
+    options = re.findall(r"""<option\b[^>]*\svalue=(["'])([^"'<>]*)\1[^>]*>\s*SEASON\s+(\d{4})\s*</option>""",
+                         html, re.I)
+    matches = set()
+    for _, value, label in options:
+        if label == str(year):
+            season = re.fullmatch(rf"(?:https://www\.fia\.com)?{archive_path}/season/season-{year}-(\d+)",
+                                  unescape(value))
+            if season:
+                matches.add(season.group(1))
+    if len(matches) > 1:
+        raise ValueError(f"Multiple FIA Formula 1 archive links for {year}.")
+    return fia_f1_documents_url(year, int(matches.pop())) if matches else None
+
+
+def resolve_fia_f1_documents_url(year: int, *, get=None, timeout: int = 20) -> str:
+    if year in FIA_F1_SEASON_IDS:
+        return fia_f1_documents_url(year)
+    response = (get or requests.get)(FIA_F1_DOCUMENTS_URL, timeout=timeout)
+    response.raise_for_status()
+    url = discover_fia_f1_documents_url(year, response.text)
+    if url is None:
+        raise ValueError(f"No FIA Formula 1 archive link published for {year} in the championship selector.")
+    return url
+
+
 def parse_fia_document_listing_html(
     html: str,
     year: int,
@@ -331,7 +359,7 @@ def fetch_fia_document_listings(
     timeout: int = 30,
     include_event_pages: bool = True,
 ) -> list[FiaDocumentListing]:
-    url = season_url or fia_f1_documents_url(year)
+    url = season_url or resolve_fia_f1_documents_url(year, timeout=timeout)
     response = requests.get(url, timeout=timeout)
     response.raise_for_status()
     listings = parse_fia_document_listing_html(response.text, year=year, base_url=url)
@@ -885,6 +913,7 @@ def merge_fia_document_rows(
             lambda value: str(int(float(value))) if str(value).strip() and
             re.fullmatch(r'[-+]?\d+(?:\.0+)?',str(value).strip()) else value)
     combined['_version_published'] = combined['published_at'].where(combined['extraction_version'].ne(''),'')
+    combined['_recall'] = combined.status.eq('recalled')
     combined["_dedupe_key"] = combined.apply(
         lambda row: "|".join(
             str(row.get(col, "")).strip()
@@ -899,13 +928,13 @@ def merge_fia_document_rows(
                 "classification_position",
                 "penalty_type",
                 "summons_reason",
-                "_version_published", "pdf_sha256", "extraction_version",
+                "_version_published", "pdf_sha256", "extraction_version", "_recall",
             ]
         ),
         axis=1,
     )
     combined = combined.drop_duplicates("_dedupe_key", keep="last")
-    combined = combined.drop(columns=["_dedupe_key", "_version_published"])
+    combined = combined.drop(columns=["_dedupe_key", "_version_published", "_recall"])
 
     sort_columns = ["year", "event", "doc_number", "driver"]
     return combined.sort_values(sort_columns, kind="stable").reset_index(drop=True)

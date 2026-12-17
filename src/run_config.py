@@ -23,6 +23,19 @@ class RunSettings:
     historical_strategy_lookback_years: int
     weekend_sessions: list[str] | None = None
     feature_cutoff_utc: str | None = None
+    sprint_grid_session: str | None = None
+    sprint_fantasy_lock_utc: str | None = None
+    pre_fp1_timetable: dict[str, str | int] | None = None
+
+    def __post_init__(self):
+        if self.sprint_grid_session is not None and (
+                self.sprint_grid_session not in {'FP1', 'SQ'} or self.session != 'FP1'
+                or self.weekend_sessions != ['FP1'] or not self.feature_cutoff_utc):
+            raise ValueError('A Sprint grid forecast requires isolated FP1 Grand Prix inputs and a cutoff.')
+        if self.sprint_fantasy_lock_utc and self.sprint_grid_session is None:
+            raise ValueError('A Sprint Fantasy lock requires a Sprint grid forecast.')
+        if self.pre_fp1_timetable and self.session != 'PRE':
+            raise ValueError('A published timetable can only supply the pre-practice event context.')
 
 
 @dataclass(frozen=True)
@@ -32,6 +45,7 @@ class OutputSettings:
     save_report_images: bool
     save_raw_results: bool
     post_to_discord: bool
+    save_fantasy_draws: bool = False
 
 
 @dataclass(frozen=True)
@@ -70,8 +84,12 @@ class ModelSettings:
     grid_penalty_model: str = 'off'
     sprint_model: str = 'off'
     track_profile_model: str = 'active'
+    q_race_time_model: str = 'legacy'
 
     def __post_init__(self):
+        from src.model_config import Q_RACE_TIME_MODEL
+        if self.q_race_time_model not in {'legacy', Q_RACE_TIME_MODEL}:
+            raise ValueError('Unknown q_race_time_model.')
         if self.pace_blend not in {'legacy', 'single_pace_blend_v1', 'qualifying_partial_pooling_v1'}:
             raise ValueError('Unknown pace_blend; choose legacy or single_pace_blend_v1.')
         if self.retirement_model not in {'legacy', 'all_cause_dnf_v2', 'retirement_progress_v1', 'survival_dnf_v1',
@@ -121,6 +139,8 @@ class AppConfig:
     source_path: str
 
     def __post_init__(self):
+        if self.run.sprint_grid_session and self.model.sprint_model != 'sprint_v1':
+            raise ValueError('A Sprint grid forecast requires Sprint simulation.')
         next_candidate = (self.model.pace_blend == 'qualifying_partial_pooling_v1'
             or bool(self.model.qualifying_classifications_path)
             or self.model.race_engine != 'aggregate_legacy'
@@ -284,6 +304,9 @@ def load_app_config(
         run=RunSettings(
             weekend_sessions=run.get('weekend_sessions'),
             feature_cutoff_utc=run.get('feature_cutoff_utc'),
+            sprint_grid_session=run.get('sprint_grid_session'),
+            sprint_fantasy_lock_utc=run.get('sprint_fantasy_lock_utc'),
+            pre_fp1_timetable=run.get('pre_fp1_timetable'),
             year=int(run.get("year", 2026)),
             event=run.get("event", "latest"),
             session=str(run.get("session", "Q")),
@@ -300,6 +323,7 @@ def load_app_config(
             save_prediction_snapshot=bool(outputs.get("save_prediction_snapshot", True)),
             save_report_images=bool(outputs.get("save_report_images", True)),
             save_raw_results=bool(outputs.get("save_raw_results", True)),
+            save_fantasy_draws=bool(outputs.get("save_fantasy_draws", False)),
             post_to_discord=bool(outputs.get("post_to_discord", False)),
         ),
         data=DataSettings(
@@ -343,6 +367,7 @@ def load_app_config(
             grid_penalty_model=str(model.get('grid_penalty_model', 'off')),
             sprint_model=str(model.get('sprint_model', 'off')),
             track_profile_model=str(model.get('track_profile_model', 'active')),
+            q_race_time_model=str(model.get('q_race_time_model', 'legacy')),
         ),
         source_path=str(config_path),
     )
@@ -361,6 +386,9 @@ def config_to_dict(config: AppConfig) -> dict[str, Any]:
             "historical_strategy_lookback_years": config.run.historical_strategy_lookback_years,
             "weekend_sessions": config.run.weekend_sessions,
             "feature_cutoff_utc": config.run.feature_cutoff_utc,
+            "sprint_grid_session": config.run.sprint_grid_session,
+            "sprint_fantasy_lock_utc": config.run.sprint_fantasy_lock_utc,
+            "pre_fp1_timetable": config.run.pre_fp1_timetable,
         },
         "outputs": {
             "output_dir": config.outputs.output_dir,
@@ -368,6 +396,7 @@ def config_to_dict(config: AppConfig) -> dict[str, Any]:
             "save_report_images": config.outputs.save_report_images,
             "post_to_discord": config.outputs.post_to_discord,
             "save_raw_results": config.outputs.save_raw_results,
+            "save_fantasy_draws": config.outputs.save_fantasy_draws,
         },
         "data": {
             "fantasy_prices_path": config.data.fantasy_prices_path,
@@ -402,6 +431,7 @@ def config_to_dict(config: AppConfig) -> dict[str, Any]:
             "grid_penalty_model": config.model.grid_penalty_model,
             "sprint_model": config.model.sprint_model,
             "track_profile_model": config.model.track_profile_model,
+            "q_race_time_model": config.model.q_race_time_model,
         },
         "source_path": config.source_path,
     }

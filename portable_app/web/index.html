@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Race Workbench</title>
-<link rel="icon" href="logo.svg" type="image/svg+xml"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="tyre-strategy.css"><link rel="stylesheet" href="replay.css"></head><body>
+<link rel="icon" href="logo.svg" type="image/svg+xml"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="tyre-strategy.css"><link rel="stylesheet" href="replay.css"><link rel="stylesheet" href="research.css"></head><body>
 <div class="app-shell">
-<header class="app-bar"><div class="brand"><img class="brand-logo" src="logo.svg" alt="" width="28" height="28"><b>RACE<span>WORKBENCH</span></b></div><nav class="dest-nav" aria-label="Main navigation"><button class="dest-item active" data-dest="weekend" data-first="hub"><kbd>1</kbd>Weekend</button><button class="dest-item" data-dest="predict" data-first="dashboard"><kbd>2</kbd>Predict</button><button class="dest-item" data-dest="fantasy" data-first="fantasy"><kbd>3</kbd>Fantasy</button><button class="dest-item" data-dest="replay" data-first="replay"><kbd>4</kbd>Replay</button><button class="dest-item" data-dest="championship" data-first="championship"><kbd>5</kbd>Championship</button><button class="dest-item" data-dest="drivers" data-first="drivers"><kbd>6</kbd>Drivers</button><button class="dest-item" data-dest="lab" data-first="scenario"><kbd>7</kbd>Lab</button><button class="dest-item" data-dest="accuracy" data-first="accuracy"><kbd>8</kbd>Accuracy</button></nav><div class="app-bar-tools"><button class="focus-chip" id="focusChip" type="button" hidden title="Clear driver focus (Esc)">Focus <b id="focusLabel"></b><span aria-hidden="true">×</span></button><details class="workshop"><summary data-dest-summary="workshop">Workshop</summary><div class="workshop-menu"><button class="workshop-item" data-go="data"><span data-icon="sliders"></span>Data sources</button><button class="workshop-item" data-go="historical"><span data-icon="folder"></span>Historical data</button><button class="workshop-item" data-go="training"><span data-icon="trend"></span>Model training</button><button class="workshop-item" data-go="settings"><span data-icon="gear"></span>Settings</button><a class="workshop-item" href="centre.html"><span data-icon="cube"></span>Simulink &amp; Discord tools ↗</a></div></details><div class="workspace-status" title="Local workspace"><small id="sidebarSeason">Loading season</small><span class="status-dot" id="runDot"></span></div></div></header><nav class="sub-nav" aria-label="Section"><div class="nav-group" data-dest="weekend"><button class="nav-item active" data-view="hub"><span data-icon="flag"></span>Overview</button><button class="nav-item" data-view="setup"><span data-icon="calendar"></span>Race setup</button><button class="nav-item" data-view="practice"><span data-icon="clock"></span>Practice</button><button class="nav-item" data-view="quali"><span data-icon="flag"></span>Qualifying</button><button class="nav-item" data-view="weather"><span data-icon="sun"></span>Weather &amp; risk</button><button class="nav-item" data-view="track"><span data-icon="track"></span>Track map</button></div><div class="nav-group" data-dest="predict" hidden><button class="nav-item" data-view="dashboard"><span data-icon="table"></span>Results</button><button class="nav-item" data-view="signals"><span data-icon="network"></span>Model signals</button><button class="nav-item" data-view="reliability"><span data-icon="gauge"></span>Reliability</button><button class="nav-item" data-view="strategy"><span data-icon="wheel"></span>Tyre strategy</button></div><div class="nav-group" data-dest="fantasy" hidden><button class="nav-item" data-view="fantasy"><span data-icon="shirt"></span>Fantasy</button></div><div class="nav-group" data-dest="replay" hidden><button class="nav-item" data-view="replay"><span data-icon="play"></span>Session replay</button><button class="nav-item" data-view="review"><span data-icon="check"></span>Race review</button></div><div class="nav-group" data-dest="championship" hidden><button class="nav-item" data-view="championship"><span data-icon="trophy"></span>Championship</button></div><div class="nav-group" data-dest="drivers" hidden><button class="nav-item" data-view="drivers"><span data-icon="car"></span>Drivers</button></div><div class="nav-group" data-dest="lab" hidden><button class="nav-item" data-view="scenario"><span data-icon="sliders"></span>What if</button><button class="nav-item" data-view="compare"><span data-icon="trend"></span>Compare runs</button><button class="nav-item" data-view="nextforecast"><span data-icon="cube"></span>Freeze a forecast</button></div><div class="nav-group" data-dest="accuracy" hidden><button class="nav-item" data-view="accuracy"><span data-icon="check"></span>Accuracy</button></div><div class="nav-group" data-dest="workshop" hidden><button class="nav-item" data-view="data"><span data-icon="sliders"></span>Data sources</button><button class="nav-item" data-view="historical"><span data-icon="folder"></span>Historical data</button><button class="nav-item" data-view="training"><span data-icon="trend"></span>Model training</button><button class="nav-item" data-view="settings"><span data-icon="gear"></span>Settings</button></div></nav>
+<header class="app-bar"><div class="brand"><img class="brand-logo" src="logo.svg" alt="" width="28" height="28"><b>RACE<span>WORKBENCH</span></b></div><nav class="dest-nav" aria-label="Main navigation"><button class="dest-item active" data-dest="weekend" data-first="hub"><kbd>1</kbd>Weekend</button><button class="dest-item" data-dest="predict" data-first="dashboard"><kbd>2</kbd>Predict</button><button class="dest-item" data-dest="fantasy" data-first="fantasy"><kbd>3</kbd>Fantasy</button><button class="dest-item" data-dest="replay" data-first="replay"><kbd>4</kbd>Replay</button><button class="dest-item" data-dest="championship" data-first="championship"><kbd>5</kbd>Championship</button><button class="dest-item" data-dest="drivers" data-first="drivers"><kbd>6</kbd>Drivers</button><button class="dest-item" data-dest="lab" data-first="scenario"><kbd>7</kbd>Lab</button><button class="dest-item" data-dest="accuracy" data-first="accuracy"><kbd>8</kbd>Accuracy</button></nav><div class="app-bar-tools"><button class="focus-chip" id="focusChip" type="button" hidden title="Clear driver focus (Esc)">Focus <b id="focusLabel"></b><span aria-hidden="true">×</span></button><details class="workshop"><summary data-dest-summary="workshop">Workshop</summary><div class="workshop-menu"><button class="workshop-item" data-go="data"><span data-icon="sliders"></span>Data sources</button><button class="workshop-item" data-go="historical"><span data-icon="folder"></span>Historical data</button><button class="workshop-item" data-go="training"><span data-icon="trend"></span>Model training</button><button class="workshop-item" data-go="settings"><span data-icon="gear"></span>Settings</button><a class="workshop-item" href="centre.html"><span data-icon="cube"></span>Simulink &amp; Discord tools ↗</a></div></details><div class="workspace-status" title="Local workspace"><small id="sidebarSeason">Loading season</small><span class="status-dot" id="runDot"></span></div></div></header><nav class="sub-nav" aria-label="Section"><div class="nav-group" data-dest="weekend"><button class="nav-item active" data-view="hub"><span data-icon="flag"></span>Overview</button><button class="nav-item" data-view="setup"><span data-icon="calendar"></span>Race setup</button><button class="nav-item" data-view="practice"><span data-icon="clock"></span>Practice</button><button class="nav-item" data-view="quali"><span data-icon="flag"></span>Qualifying</button><button class="nav-item" data-view="weather"><span data-icon="sun"></span>Weather &amp; risk</button><button class="nav-item" data-view="track"><span data-icon="track"></span>Track map</button></div><div class="nav-group" data-dest="predict" hidden><button class="nav-item" data-view="dashboard"><span data-icon="table"></span>Results</button><button class="nav-item" data-view="signals"><span data-icon="network"></span>Model signals</button><button class="nav-item" data-view="reliability"><span data-icon="gauge"></span>Reliability</button><button class="nav-item" data-view="strategy"><span data-icon="wheel"></span>Tyre strategy</button></div><div class="nav-group" data-dest="fantasy" hidden><button class="nav-item" data-view="fantasy"><span data-icon="shirt"></span>Fantasy</button></div><div class="nav-group" data-dest="replay" hidden><button class="nav-item" data-view="replay"><span data-icon="play"></span>Session replay</button><button class="nav-item" data-view="review"><span data-icon="check"></span>Race review</button></div><div class="nav-group" data-dest="championship" hidden><button class="nav-item" data-view="championship"><span data-icon="trophy"></span>Championship</button></div><div class="nav-group" data-dest="drivers" hidden><button class="nav-item" data-view="drivers"><span data-icon="car"></span>Drivers</button></div><div class="nav-group" data-dest="lab" hidden><button class="nav-item" data-view="scenario"><span data-icon="sliders"></span>What if</button><button class="nav-item" data-view="compare"><span data-icon="trend"></span>Compare runs</button><button class="nav-item" data-view="nextforecast"><span data-icon="cube"></span>Freeze a forecast</button><button class="nav-item" data-view="research"><span data-icon="trend"></span>Research</button></div><div class="nav-group" data-dest="accuracy" hidden><button class="nav-item" data-view="accuracy"><span data-icon="check"></span>Accuracy</button></div><div class="nav-group" data-dest="workshop" hidden><button class="nav-item" data-view="data"><span data-icon="sliders"></span>Data sources</button><button class="nav-item" data-view="historical"><span data-icon="folder"></span>Historical data</button><button class="nav-item" data-view="training"><span data-icon="trend"></span>Model training</button><button class="nav-item" data-view="settings"><span data-icon="gear"></span>Settings</button></div></nav>
 <main class="main">
 <div class="workflow">
 <div class="context-strip"><div class="context-card"><span data-icon="track"></span><div><small>EVENT</small><strong id="contextTitle">Loading event</strong></div></div>
@@ -117,12 +117,79 @@
 <p class="footnote">Heuristic recommendations, not independently simulated strategy win probabilities. Official tyre barcode inventory is unavailable. Grid positions belong to the saved forecast; later FIA updates require a fresh simulation.</p>
 </section>
 <section class="view" id="view-fantasy">
+<section class="panel fantasy-starting" aria-labelledby="fantasyStartingTitle">
+<div class="panel-header"><div><h2 id="fantasyStartingTitle">Starting team</h2><p id="fantasyStartingDeadline" class="panel-subtitle"></p></div></div>
+<div class="form-grid"><label>My team<select id="fantasyTeamSlot"><option value="T1">T1</option><option value="T2">T2</option></select></label><label>Bank ($m)<input id="fantasyBank" type="number" min="0" step="0.1" value="0"></label><label>Free transfers<input id="fantasyFree" type="number" min="0" step="1" value="2"></label><label>Current 2× driver<select id="fantasyHeldBoost"><option value="">Choose driver</option></select></label></div>
+<div id="fantasyStartingRoster" class="fantasy-starting-roster"></div>
+<details id="fantasyMine"><summary>Edit lineup</summary><label for="fantasyCurrent">Five driver codes and two constructor codes</label><input id="fantasyCurrent" type="text" placeholder="NOR, PIA, ALB, BOR, HUL, MCL, MER" autocomplete="off" spellcheck="false"></details>
+<p id="fantasyStartingWarning" class="fantasy-starting-warning" hidden></p>
+<div class="fantasy-starting-actions"><button id="fantasyStartingSave" type="button" class="primary" disabled>Save starting team</button><p id="fantasyStartingStatus" class="footnote" role="status"></p></div>
+</section>
 <div class="answer-row" id="fantasyAnswers" aria-live="polite" hidden></div>
 <div class="budget-bar" id="fantasyBudgetBar"><label>Budget<span class="budget-input">$<input id="fantasyBudget" type="number" min="0" step="0.1" value="100" aria-label="Budget in millions">m</span></label><label class="picker-boost"><input id="fantasyBoost" type="checkbox" checked> Double one driver</label><div class="budget-meter" aria-hidden="true"><span id="fantasySpendFill"></span></div><b id="fantasySpend" class="budget-spend">No team yet</b><button id="fantasyPick" type="button" class="primary">Pick team</button></div>
+<section class="panel"><div class="panel-header"><div><h2>Before team lock</h2><p id="fantasyDecisionDeadline" class="panel-subtitle"></p></div><div class="actions"><button id="fantasyDecisionRefresh" type="button">Refresh comparison</button><button id="fantasyDecisionSave" type="button" disabled>Save decision</button></div></div>
+<dl id="fantasyReadiness" class="definition-list fantasy-readiness"></dl>
+<p id="fantasySprintDefault" class="fantasy-sprint-default" hidden><span>Sprint default</span> <strong>Keep your current lineup</strong></p>
+<p id="fantasyDecisionStatus" class="footnote" role="status"></p><p id="fantasyStability" class="footnote" hidden></p><div id="fantasyDecisionTable" class="table-wrap"></div>
+<p id="fantasyKeepNote" class="footnote" hidden></p>
+<details id="fantasyTransferRisk" class="fantasy-transfer-risk" hidden>
+<summary>Transfer risk</summary>
+<p id="fantasyTransferRiskNote" class="footnote"></p>
+<fieldset id="fantasyRiskFilters"><legend>Try transfer criteria</legend>
+<label>Minimum net gain (pts) <input type="number" id="fantasyGainFloor" min="0" step="any" value="0"></label>
+<label>Minimum chance to beat Keep (%) <input type="number" id="fantasyWinFloor" min="0" max="100" step="any" value="50"></label>
+<label><input type="checkbox" id="fantasyRequireSeeds"> Require positive gain in every independent run</label>
+</fieldset>
+<p class="footnote">These filters only change the comparison below. They do not change your saved decision. Each independent run scores the same move against Keep.</p>
+<div id="fantasyTransferRiskRows" class="fantasy-transfer-risk-rows"></div>
+</details>
+<details id="fantasyDecisionHistory" hidden><summary>Saved decisions and actual scores</summary><div id="fantasyDecisionResults" class="table-wrap"></div></details></section>
+<section class="panel fantasy-strategy" aria-labelledby="fantasyStrategyTitle">
+<div class="panel-header">
+<div><h2 id="fantasyStrategyTitle">Fantasy Strategy Centre</h2><p class="panel-subtitle">Explore up to three rounds. Planning here never changes your lineup or saved decisions.</p></div>
+<div class="actions"><button type="button" id="fantasyStrategyExample">Historical example</button><button type="button" class="primary" id="fantasyStrategyRun">Plan my team</button></div>
+</div>
+<fieldset id="fantasyStrategyUsed"><legend>Mark chips already used · this session only</legend></fieldset>
+<p class="footnote" id="fantasyStrategyStatus" role="status">Enter a held team with a 2× driver and clear asset restrictions, or explore a synthetic historical team.</p>
+<div id="fantasyStrategyResult" hidden>
+<div class="strategy-summary"><strong id="fantasyStrategySource"></strong><span id="fantasyStrategyConfidence"></span></div>
+<h3>Transfer plan without chips</h3>
+<div id="fantasyStrategySteps"></div>
+<p class="footnote">Later moves depend on estimated prices and points. Recheck after each market update.</p>
+<h3 id="fantasyStrategyAdvice"></h3>
+<p class="footnote">Chip gains compare this round with the one-week optimiser. The reserve estimates the value of saving the chip.</p>
+<div id="fantasyStrategyChips"></div>
+<details><summary>Opening round alternatives</summary><div id="fantasyStrategyAlternatives" class="table-wrap"></div></details>
+<details><summary>Price projections by asset</summary><div id="fantasyStrategyPrices" class="table-wrap"></div></details>
+</div>
+</section>
+<details class="panel fantasy-evidence" id="fantasySeasonEvidence">
+<summary>Season evidence</summary>
+<p id="fantasyEvidenceStatus" class="footnote" role="status"></p>
+<div id="fantasyEvidenceContent" hidden>
+  <div class="fantasy-evidence-totals" id="fantasyEvidenceTotals" aria-label="Scored weekends by format"></div>
+  <div class="fantasy-evidence-controls">
+    <label for="fantasyEvidenceRound">Grand Prix</label><select id="fantasyEvidenceRound"></select>
+    <p id="fantasyEvidenceCutoff" class="panel-subtitle" aria-live="polite"></p>
+  </div>
+  <dl id="fantasyEvidenceInputs" class="definition-list fantasy-readiness"></dl>
+  <ul id="fantasyEvidenceIssues" class="fantasy-evidence-issues" hidden></ul>
+  <div id="fantasyEvidenceResults" class="table-wrap" tabindex="0" aria-label="Official lineup scores" hidden></div>
+  <div id="fantasyEvidencePractice" hidden>
+    <h3>FP2 or FP3</h3>
+    <p class="panel-subtitle">Each forecast picked a lineup using the same prices, team and cutoff.</p>
+    <div id="fantasyEvidencePracticeTable" class="table-wrap" tabindex="0" aria-label="FP2 and FP3 lineup comparison"></div>
+  </div>
+</div>
+</details>
+<details class="panel" id="fantasyDecisionReplay" hidden>
+<summary id="fantasyReplayTitle">Archived decision</summary>
+<p id="fantasyReplayCutoff" class="panel-subtitle"></p>
+<h3>Forecast at the cutoff</h3><div id="fantasyReplayForecast" class="table-wrap"></div>
+<h3>Official results</h3><div id="fantasyReplayActual" class="table-wrap"></div>
+</details>
 <section class="panel" id="fantasyPicker"><div class="panel-header"><div><h2>Market</h2><p class="panel-subtitle">Click an asset to lock it in, again to leave it out, and once more to let the picker decide. The picker scores every legal team of five drivers and two constructors at the latest official prices.</p></div><div class="picker-legend" aria-hidden="true"><span class="picker-chip locked">Locked</span><span class="picker-chip out">Out</span></div></div>
 <div id="fantasyPool" class="picker-pool"></div>
-<details class="picker-mine" id="fantasyMine"><summary>Plan transfers from my team</summary><p class="footnote">Enter the team you hold in F1 Fantasy. The picker then suggests changes, charging the game's 10 points for each transfer past your free ones. Your budget becomes your team's value at today's prices plus your bank. Saved on this computer only.</p>
-<div class="form-grid"><label>My team (5 drivers, 2 constructors)<input id="fantasyCurrent" type="text" placeholder="e.g. NOR, PIA, ALB, BOR, HUL, MCL, MER" autocomplete="off"></label><label>Bank ($m)<input id="fantasyBank" type="number" min="0" step="0.1" value="0"></label><label>Free transfers<input id="fantasyFree" type="number" min="0" max="5" step="1" value="2"></label></div></details>
 <p id="fantasyPickStatus" class="footnote" role="status"></p><div id="fantasyBestTeam" class="picker-team"></div></section>
 <div class="two-column">
 <section class="panel"><div class="panel-header"><div><h2>Risk and reward</h2><p class="panel-subtitle">Each driver's expected points against how widely their simulated scores spread (P10 to P90). Up and left is reliable value; the best team is in red.</p></div></div><div id="fantasyScatter" class="scatter"></div></section>
@@ -196,6 +263,16 @@
 <details class="replay-races"><summary>Race by race</summary><div id="replayRaces" class="table-wrap"></div></details>
 <p id="replaySkipped" class="footnote" hidden></p></section>
 </section>
+<section class="view" id="view-research">
+<div class="research-toolbar"><label>Experiment<select id="researchExperiment" disabled></select></label><button type="button" class="ghost" id="refreshResearch">Refresh research</button></div>
+<p class="footnote" id="researchStatus" role="status"></p>
+<div class="research-layout">
+<section class="panel"><h2>Driver-level signal</h2>
+<div class="table-wrap"><table aria-label="Driver changes from baseline to variant"><thead><tr><th scope="col">Driver</th><th scope="col">Finish change (places)</th><th scope="col">Seed SD</th><th scope="col">Win change (pp)</th><th scope="col">Podium change (pp)</th></tr></thead><tbody id="researchDrivers"></tbody></table></div></section>
+<div><section class="panel"><h2>Prospective cohorts</h2><div id="researchCohorts"></div></section>
+<section class="panel research-evidence"><h2>Experiment evidence</h2><div id="researchEvidence"></div></section></div>
+</div>
+</section>
 <section class="view" id="view-scenario">
 <section class="panel"><div class="panel-header"><div><h2>What if</h2><p class="panel-subtitle">A is Race setup as it stands. B changes only what you choose here. Both use the same seed and number of races, then Compare opens with A against B. What-if runs stay local and are never frozen as forecasts.</p></div><button id="scenarioReset" class="ghost" type="button">Reset B</button></div>
 <p id="scenarioBase" class="scenario-base"></p>
@@ -213,7 +290,10 @@
 <p class="footnote">Discord uploads, sharing previews and the Simulink lap and scenario tools stay in the Workshop menu under Simulink &amp; Discord tools.</p></section>
 </section>
 <section class="view" id="view-compare">
-<section class="panel"><h2>Compare saved runs</h2><p class="panel-subtitle">Matched drivers; changes are B minus A. Different events and input cutoffs can affect results.</p><div class="compare-controls"><label>Run A<select id="compareA"></select></label><label>Run B<select id="compareB"></select></label><button id="compareRuns" class="primary">Compare runs</button><button id="refreshComparisons" class="ghost">Refresh history</button></div><div id="comparisonTable" class="table-wrap"></div></section>
+<section class="panel"><h2>Compare saved runs</h2><p class="panel-subtitle">Compare two runs with the same driver roster. Event and session differences can affect the results.</p>
+<div class="compare-controls"><label>Run A<select id="compareA"></select></label><label>Run B<select id="compareB"></select></label><button id="compareRuns" class="primary" disabled>Compare runs</button><button id="refreshComparisons" class="ghost">Refresh history</button></div>
+<p id="comparisonStatus" class="commentary" role="status">Choose two runs to compare.</p>
+<div id="comparisonResults" hidden><div class="comparison-display-controls"><label>Metric<select id="comparisonMetric"></select></label><label>Order<select id="comparisonOrder"><option value="absolute">Largest change</option><option value="descending">Biggest increase</option><option value="ascending">Biggest decrease</option></select></label></div><p id="comparisonNote" class="footnote"></p><div id="comparisonTable" class="table-wrap"></div></div></section>
 </section>
 <section class="view" id="view-settings">
 <section class="panel automation-settings"><h2>PC automated runs</h2><p class="commentary">Completed forecasts update results and the default season, Grand Prix and session. Editing setup pauses following.</p><label class="directory-label">Automation workspace<input id="pcWorkspaceInput" spellcheck="false" aria-label="Automation workspace"></label><button id="savePcWorkspace" class="ghost">Connect workspace</button><p id="automationDetails" class="footnote"></p></section>
@@ -297,12 +377,63 @@
           </section>
         </section>
 <section class="view" id="view-replay">
-<section class="panel replay-picker"><div class="replay-picker-row"><label class="replay-session-field">Saved session<select id="replaySession" aria-label="Saved session"></select></label><button id="replayLoad" class="primary" disabled>Load session</button><button id="replayRefresh" class="ghost">↻ Refresh list</button></div><p id="replayStatus" class="commentary" role="status">Loading saved sessions…</p></section>
+<section class="panel replay-picker"><div class="replay-picker-row"><label class="replay-session-field">Saved session<select id="replaySession" aria-label="Saved session"></select></label><button id="replayLoad" class="primary" disabled>Load session</button><button id="replayRefresh" class="ghost">↻ Refresh list</button><button id="monzaDemo" class="ghost" hidden>Ride Monza ’25</button></div><p id="theatreStatus" class="commentary" role="status">Loading saved sessions…</p></section>
 <div class="replay-layout">
-<section class="panel replay-stage"><div class="panel-header"><div><h2 id="replayTitle">Replay</h2><p id="replaySubtitle">Choose a saved session and load it.</p></div><span id="replayFlag" class="replay-flag" role="status" hidden></span></div><div id="replayTrack" class="track-map large replay-track"><div class="track-empty"><strong>No session loaded</strong></div></div>
-<div class="replay-controls"><button id="replayBack" class="ghost mini-button" aria-label="Previous lap" title="Previous lap">⏮</button><button id="replayPlay" class="primary replay-play" aria-label="Play">▶</button><button id="replayForward" class="ghost mini-button" aria-label="Next lap" title="Next lap">⏭</button><div class="replay-scrub"><input id="replayScrub" type="range" min="0" max="1" step="0.1" value="0" aria-label="Session time"><div id="replayPins" class="replay-pins" aria-hidden="true"></div></div><span id="replayClock" class="replay-clock">—</span><select id="replaySpeed" aria-label="Playback speed"><option value="1">1×</option><option value="4">4×</option><option value="16" selected>16×</option><option value="64">64×</option></select></div>
+<section class="panel replay-stage"><div class="panel-header"><div><h2 id="theatreTitle">Race Theatre</h2><p id="replaySubtitle">Choose a saved session and load it.</p></div><span id="replayFlag" class="replay-flag" role="status" hidden></span></div><div id="theatreTools" hidden>
+  <select id="rideDriver" aria-label="Onboard driver"></select>
+  <select id="rideCamera" aria-label="Camera">
+    <option value="cockpit">Cockpit</option><option value="pod">T-cam</option><option value="chase">Chase</option>
+    <option value="aerial">Helicopter</option><option value="trackside">Trackside</option><option value="map">Circuit map</option><option value="video" disabled>Footage</option>
+  </select>
+  <select id="rideQuality" aria-label="3D quality" title="3D quality">
+    <option value="lite">Performance</option><option value="balanced" selected>Balanced</option><option value="high">High detail</option>
+  </select>
+  <button id="rideJump" class="ghost" title="Jump to next lap with position samples">Next on track</button>
+  <button id="rideSound" class="ghost" aria-pressed="false">Engine off</button>
+  <button id="rideWide" class="ghost" aria-pressed="false">Expand</button>
+</div>
+<div id="rideScreen" hidden>
+  <canvas id="rideCanvas" aria-label="3D race reconstruction"></canvas>
+  <video id="rideVideo" playsinline hidden></video>
+  <svg id="rideInset" aria-label="Location on circuit" hidden><path/><circle/></svg>
+  <div id="rideBadge"></div><div id="rideGap" hidden></div>
+  <div id="rideDash"><div id="rideRev"></div><b id="rideGear"></b><strong id="rideSpeed"></strong> km/h
+    <span id="rideRPM"></span><div class="pedals" title="Brake (red) · Throttle (green)"><i id="rideBrake"></i><i id="rideThrottle"></i></div>
+  </div>
+  <div id="rideCall" hidden></div>
+</div>
+<div id="replayTrack" class="track-map large replay-track"><div class="track-empty"><strong>No session loaded</strong></div></div>
+<div class="replay-controls"><button id="replayBack" class="ghost mini-button" aria-label="Previous lap" title="Previous lap">⏮</button><button id="replayPlay" class="primary replay-play" aria-label="Play">▶</button><button id="replayForward" class="ghost mini-button" aria-label="Next lap" title="Next lap">⏭</button><div class="replay-scrub"><input id="replayScrub" type="range" min="0" max="1" step="0.1" value="0" aria-label="Session time"><div id="replayPins" class="replay-pins" aria-hidden="true"></div></div><span id="replayClock" class="replay-clock">—</span><select id="replaySpeed" aria-label="Playback speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="16">16×</option><option value="64">64×</option></select></div>
+<details id="rideBattles" hidden><summary>Close racing</summary>
+  <div class="rideRow"><select id="rideMoments" aria-label="Jump to close racing"></select>
+    <button class="ghost" id="rideSwap" disabled>Swap cars</button>
+    <button class="ghost" id="rideRepeat" disabled>Rewind 10 s</button>
+  </div>
+  <p id="rideCompare"></p>
+  <small>Within 35 m for at least 3 s in a similar direction. Estimated from recorded positions. Includes lapped traffic.</small>
+</details><details id="rideMedia" hidden><summary>Footage &amp; team radio</summary>
+  <div class="rideRow"><label>Local video <input type="file" id="rideFile" accept="video/*"></label>
+  <label>Video at session start (s) <input type="number" step="0.1" id="rideOffset" value="0"></label>
+  <button class="ghost" id="rideRemove" disabled>Remove</button></div>
+  <p id="videoNote">Use a recording you can play locally. For lights out at 2:15, enter 135. Negative offsets start the clip later.</p>
+  <div class="rideRow"><button class="ghost" id="radioLoad">Find OpenF1 radio</button>
+  <select id="radioMode" aria-label="Radio playback"><option value="off">Radio off</option><option value="driver">Onboard only</option><option value="all">All drivers</option></select>
+  <select id="radioClips" aria-label="Jump to radio clip" disabled><option>Radio clips</option></select></div>
+  <p id="radioNote"></p>
+</details><p class="footnote" id="rideCredit" hidden>F1 2025 McLaren MCL39 by <a href="https://sketchfab.com/3d-models/f1-2025-mclaren-mcl39-c6194270002b401bb25be7e35ab56e34" target="_blank" rel="noopener noreferrer">shunqi</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · Optimised mesh with Race Theatre controls.</p>
 <p class="replay-keys"><span><kbd>Space</kbd> play or pause</span><span><kbd>←</kbd><kbd>→</kbd> lap</span><span><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 10 s</span><span><kbd>,</kbd><kbd>.</kbd> speed</span><span><kbd>Esc</kbd> clear focus</span></p><p id="replayNote" class="footnote"></p></section>
-<div class="replay-side"><section class="panel replay-order-panel"><div class="panel-header"><div><h2>Running order</h2><p>At the replay time. Click a driver to highlight them.</p></div></div><div id="replayOrder" class="table-wrap replay-order"><div class="empty">No session loaded.</div></div></section><section class="panel replay-events-panel"><div class="panel-header"><div><h2>Race events</h2><p>Safety cars, flags, pit stops, retirements and fastest laps from the timing data. Click one to jump there.</p></div></div><ol id="replayEvents" class="replay-events"><li class="empty">No session loaded.</li></ol></section></div>
+<div class="replay-side"><section class="panel replay-order-panel"><div class="panel-header"><div><h2>Running order</h2><p>At the replay time. Select a driver to ride onboard.</p></div></div><div id="replayOrder" class="table-wrap replay-order"><div class="empty">No session loaded.</div></div></section>
+<section class="panel replay-events-panel">
+<div class="panel-header"><div><h2>Race events</h2><p>Select an event to jump to its lead-in.</p></div></div>
+<div class="replay-event-controls">
+<select id="replayEventFilter" aria-label="Event type" aria-controls="replayEvents" disabled>
+<option value="all">All events</option><option value="status">Track status</option><option value="pit">Pit stops</option><option value="retired">Early stops</option><option value="fastest">Fastest laps</option>
+</select>
+<button id="replayEventPrevious" class="ghost mini-button" type="button" aria-label="Previous event" title="Previous event" disabled>←</button>
+<button id="replayEventNext" class="ghost mini-button" type="button" aria-label="Next event" title="Next event" disabled>→</button>
+</div>
+<ol id="replayEvents" class="replay-events"><li class="empty">No session loaded.</li></ol>
+</section></div>
 </div>
 <section class="panel"><div class="panel-header"><div><h2 id="lapChartTitle">Lap chart</h2><p id="lapChartNote">Position at the end of each lap.</p></div></div><div id="replayLapChart" class="replay-chart"></div></section>
 <section class="panel"><div class="panel-header"><div><h2>Telemetry review</h2><p>Compare two laps against distance. Hover a trace to read both cars and follow them on the map.</p></div></div>
@@ -330,7 +461,8 @@
             </div>
           </section>
         </section>
-</main></div><script src="bridge.js"></script><script src="tyre-strategy.js"></script><script src="app.js?v=20261024"></script><script src="historical.js"></script><script src="replay.js"></script><script src="training.js"></script><script src="pc-runs.js"></script><script src="fantasy.js"></script><script src="championship.js"></script><script src="workbench.js"></script>
+</main></div><script src="bridge.js"></script><script src="tyre-strategy.js"></script><script src="app.js?v=20261024"></script><script src="historical.js"></script><script src="theatre-model.js"></script><script src="circuit.js"></script><script src="theatre.js"></script><script src="replay.js"></script><script src="training.js"></script><script src="pc-runs.js"></script><script src="fantasy.js"></script><script src="championship.js"></script><script src="comparison.js"></script><script src="workbench.js"></script>
 <script src="forecast.js"></script>
 <script src="insights.js"></script>
+<script src="research.js"></script>
 <script src="shell.js"></script></body></html>

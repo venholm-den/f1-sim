@@ -46,6 +46,17 @@ def _features() -> pd.DataFrame:
     )
 
 
+def test_q_profile_reasoning_uses_effective_time_loss_terms():
+    from src.model_config import Q_RACE_TIME_MODEL
+    features = _features().assign(race_time_model=Q_RACE_TIME_MODEL)
+    output = build_prediction_reasoning(_summary(), features, overtaking_difficulty=.55)
+    assert output['long_run_loss_seconds'].eq(0).all()
+    assert output['tyre_deg_loss_seconds'].eq(0).all()
+    assert output.race_sim_reason.str.contains('time losses disabled').all()
+    expected = output[['race_pace_loss_seconds', 'grid_loss_seconds', 'strategy_loss_seconds']].sum(axis=1)
+    pd.testing.assert_series_equal(output.deterministic_loss_seconds, expected, check_names=False)
+
+
 def test_prediction_reasoning_contains_explanation_columns() -> None:
     reasoning = build_prediction_reasoning(
         race_summary=_summary(),

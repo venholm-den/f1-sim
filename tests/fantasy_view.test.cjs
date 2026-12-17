@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fantasyAnswers, riskRewardPoints, signedPoints } = require('../portable_app/web/fantasy.js');
+const { transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows } =
+  require('../portable_app/web/fantasy.js');
 
 const team = (points, extra = {}) => ({
   expected_points: points, cost: 99.8, budget_left: 0.2, transfers_in: [], transfers_out: [],
@@ -20,6 +21,23 @@ test('Fantasy answers compare against the held team when one is entered', () => 
   assert.deepEqual(answers.map(a => a.label), ['Best team', 'Boost', 'Versus your team']);
   assert.equal(answers[2].value, '+5.5 pts');
   assert.equal(answers[2].note, '1 transfer');
+  assert.equal(fantasyAnswers({ budget: 100, current: { expected_points: 104.5 }, teams: [best] }, true)[0].label,
+    'Highest projected lineup');
+});
+
+test('A boost-only improvement is distinct from keeping the held boost', () => {
+  const answers = fantasyAnswers({ current: { expected_points: 95, boost: 'GAS' },
+    teams: [team(110, { boost: 'NOR' })] });
+  assert.equal(answers.at(-1).note, 'change boost only');
+});
+
+test('Keep is the default only for a held lineup on an open Sprint weekend', () => {
+  const sprint = { open: true, sprint: true };
+  assert.equal(sprintKeepDefault(sprint, {}), true);
+  assert.equal(sprintKeepDefault(sprint, null), false);
+  assert.equal(sprintKeepDefault({ ...sprint, open: false }, {}), false);
+  assert.equal(sprintKeepDefault({ ...sprint, sprint: false }, {}), false);
+  assert.equal(sprintKeepDefault(null, {}), false);
 });
 
 test('risk and reward uses the spread when every driver has one, else price', () => {
@@ -35,7 +53,65 @@ test('risk and reward uses the spread when every driver has one, else price', ()
   assert.equal(riskRewardPoints(drivers.slice(0, 1), []).mode, 'none');
 });
 
+test('stability warnings distinguish independent seeds, old batches and missing checks', () => {
+  const check={batches:3, agreement:2, method:'independent_seeds', review:true, matches_primary:false,
+    pooled:{assets:['A','B'], boost:'A'}, min_gain:-2, max_gain:1};
+  assert.match(stabilityNote(check), /Review.*2\/3 independent seeds.*A, B.*2× A.*−2.0 pts/);
+  assert.match(stabilityNote({...check,method:'split_batches'}), /batches from one run/);
+  assert.match(stabilityNote(null), /No verified/);
+});
+
 test('signed points use a real minus sign', () => {
   assert.equal(signedPoints(-0.25), '−0.3 pts');
   assert.equal(signedPoints(0), '0.0 pts');
+});
+
+test('transfer rows show net gain and paired chance for the primary forecast', () => {
+  const keep = { boost: 'AAA', projected: { FP1: 100, SQ: 120 } };
+  const move = { boost: 'BBB', projected: { FP1: 103, SQ: 128 }, gain: { FP1: 3, SQ: 8 },
+    transfers_in: ['BBB'], transfers_out: ['CCC'], transfer_penalty: -10 };
+  const lineups = { Keep: keep, 'Free transfers': { ...keep, transfers_in: [], gain: { SQ: 0 } },
+    'Paid transfers allowed': move };
+  const rows = decisionRows(lineups, ['FP1', 'SQ'], 'SQ',
+    { win_chances: { 'Free transfers': 0, 'Paid transfers allowed': .637 } });
+  assert.equal(rows[0]['Chance to beat Keep'], '—');
+  assert.equal(rows[1]['Chance to beat Keep'], '0%');
+  assert.equal(rows[2]['Chance to beat Keep'], '63.7%');
+  assert.equal(rows[2]['Expected gain vs Keep'], '+8.0 pts');
+  assert.equal(rows[2]['SQ · primary net pts'], '128.0');
+  assert.equal(decisionRows(lineups, ['SQ'], 'SQ', null)[2]['Chance to beat Keep'], 'Unavailable');
+  assert.ok(!('Chance to beat Keep' in decisionRows({ 'Best draft': { ...keep, assets: ['AAA'] } },
+    ['SQ'], 'SQ', null)[0]));
+});
+
+test('paired transfer risk distinguishes a tie from missing evidence', () => {
+  const lineups = { Keep: {}, 'Free transfers': {}, 'Paid transfers allowed': {} };
+  const outcome = { loss: 0, tie: 1, win: 0, p10: 0, p90: 0 };
+  assert.deepEqual(transferRiskRows(lineups, null), []);
+  assert.deepEqual(transferRiskRows(lineups, { win_chances: { 'Free transfers': 0 } }), []);
+  const rows = transferRiskRows(lineups, { outcomes: { 'Free transfers': outcome,
+    'Paid transfers allowed': { loss: .5, tie: .25, win: .25, p10: -3.5, p90: 7 } } });
+  assert.deepEqual(rows.map(row => row.name), ['Free transfers', 'Paid transfers allowed']);
+  assert.deepEqual(rows[0].segments.map(segment => segment.percentage), ['0%', '100%', '0%']);
+  assert.deepEqual(rows[1].segments.map(segment => segment.percentage), ['50%', '25%', '25%']);
+  assert.equal(rows[1].range, '−3.5 pts to +7.0 pts');
+});
+
+test('transfer criteria score fixed moves separately from optimiser agreement', () => {
+  const data={primary_stage:'FP3', lineups:{Free:{gain:{FP3:10}}},
+    keep_comparison:{outcomes:{Free:{win:.57}}},
+    stability:{method:'independent_seeds',batches:3,move_gains:{Free:[1,2,0]}}};
+  const limits={gainFloor:10,winFloor:57,requireSeeds:true};
+  const status=(override={})=>transferCriteria(data,'Free',{...limits,...override}).status;
+  assert.match(status(), /zero/);
+  assert.equal(status({requireSeeds:false}),'Meets criteria');
+  data.stability.move_gains.Free[2]=3;
+  assert.equal(status(),'Meets criteria');
+  assert.match(status({gainFloor:10.01}),/Insufficient/);
+  assert.match(status({winFloor:58}),/Below/);
+  assert.match(status({winFloor:NaN}),/Check/);
+  data.stability.method='split_batches';
+  assert.match(status(),/Missing/);
+  data.lineups.Free.gain.FP3=0;
+  assert.match(status({gainFloor:0,winFloor:0,requireSeeds:false}),/Insufficient/);
 });

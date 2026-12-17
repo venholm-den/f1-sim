@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -17,9 +18,10 @@ from uuid import uuid4
 import pandas as pd
 import requests
 
-from src.data_sources.fia_documents import (FIA_DOCUMENT_COLUMNS,fia_f1_documents_url,
+from src.data_sources.fia_documents import (FIA_DOCUMENT_COLUMNS,resolve_fia_f1_documents_url,
     parse_fia_document_listing_html,parse_fia_event_urls,merge_fia_document_rows,fetch_fia_pdf)
-from src.data_sources.fia_extraction import parse_document,grid_penalty_records,published_utc
+from src.data_sources.fia_extraction import (parse_document,grid_penalty_records,published_utc,
+                                             explicit_decision_text, starting_grid_document)
 
 EXTRACTION_VERSION = 'fia_v2'
 
@@ -76,14 +78,16 @@ def extract_pdf(path,pdf_python=None):
     if importlib.util.find_spec('pdfplumber'):
         from scripts.extract_fia_pdf_text import extract
         return extract(path)
-    if importlib.util.find_spec('pypdf'):
-        from pypdf import PdfReader
-        return {'pages':[{'text':page.extract_text() or '', 'columns':[]} for page in PdfReader(path).pages]}
+    # The configured worker preserves columns and superscripts. A basic local
+    # fallback must not silently take precedence over that explicit choice.
     if pdf_python and Path(pdf_python).is_file():
         helper = Path(__file__).resolve().parents[2]/'scripts/extract_fia_pdf_text.py'
         result = subprocess.run([str(pdf_python),str(helper),str(path)],capture_output=True,
                                 text=True,check=True,timeout=45)
         return json.loads(result.stdout)
+    if importlib.util.find_spec('pypdf'):
+        from pypdf import PdfReader
+        return {'pages':[{'text':page.extract_text() or '', 'columns':[]} for page in PdfReader(path).pages]}
     raise RuntimeError('PDF parser unavailable; configure pdf_python with an existing PDF-capable Python.')
 
 
@@ -116,7 +120,7 @@ def refresh(root,*,year=None,force=False,all_events=False,pdf_python=None,
     root = Path(root).resolve()
     config = read_json(root/'config/fia_sync.json')
     parser_sha = digest(b''.join(path.read_bytes() for path in (
-        Path(__file__).with_name('fia_extraction.py'),
+        Path(__file__), Path(__file__).with_name('fia_extraction.py'),
         Path(__file__).resolve().parents[2]/'scripts/extract_fia_pdf_text.py')))
     if not force and not config.get('enabled',False):
         return {'status':'disabled'}
@@ -131,7 +135,9 @@ def refresh(root,*,year=None,force=False,all_events=False,pdf_python=None,
     last = pd.to_datetime(state.get('last_attempt_at_utc'),utc=True,errors='coerce')
     interval = int(config.get('refresh_seconds',3600)) if state.get('last_status')=='completed' else 600
     if not force and pd.notna(last) and (current-last).total_seconds()<interval:
-        return {'status':'not_due','last_status':state.get('last_status'),'last_report':state.get('last_report')}
+        return {'status':'not_due','year':year,'last_status':state.get('last_status'),'last_report':state.get('last_report'),
+                'requires_review':state.get('requires_review',state.get('last_status') in {'failed','partial'}),
+                'waiting_for_roster':state.get('waiting_for_roster',0)}
     folder = directory/'captures'/current.strftime('%Y%m%dT%H%M%S%fZ')
     folder.mkdir(parents=True,exist_ok=False)
     index_path = directory/'fia_document_index.csv'
@@ -143,7 +149,7 @@ def refresh(root,*,year=None,force=False,all_events=False,pdf_python=None,
     documents, failures, listings = [], [], []
     cached_skipped = 0
     try:
-        url = fia_f1_documents_url(year)
+        url = resolve_fia_f1_documents_url(year, get=client)
         response = client(url,timeout=20);response.raise_for_status()
         if '<html' not in response.text.lower():
             raise ValueError('FIA listing did not return HTML.')
@@ -156,22 +162,32 @@ def refresh(root,*,year=None,force=False,all_events=False,pdf_python=None,
                 listings.extend(parse_fia_document_listing_html(page.text,year,event_url))
         if not listings:
             raise ValueError('No FIA document listings found; previous index retained.')
-        unique = {(l.year,l.event,l.doc_number,l.document_url):l for l in listings}
+        unique = {(l.year,l.event,l.doc_number,l.document_url,l.listing_status):l for l in listings}
         listings = list(unique.values())
+        listed_at = pd.Timestamp(now or datetime.now(timezone.utc)).isoformat()
         metadata = []
         for listing in listings:
             row = listing.to_row()
             prior = existing[existing.year.eq(year)&existing.event.eq(listing.event)&
-                             existing.document_url.eq(listing.document_url)&existing.doc_number.eq(listing.doc_number)]
-            known = pd.to_datetime(prior.get('first_seen_at_utc',pd.Series(dtype=str)),utc=True,errors='coerce').dropna()
-            row['first_seen_at_utc'] = known.min().isoformat() if not known.empty else current.isoformat()
+                             existing.document_url.eq(listing.document_url)&existing.doc_number.eq(listing.doc_number)&
+                             existing.status.eq('recalled').eq(row['status']=='recalled')]
+            known = pd.to_datetime(prior.get('first_seen_at_utc',pd.Series(dtype=str)),
+                                   utc=True,errors='coerce',format='mixed').dropna()
+            row['first_seen_at_utc'] = known.min().isoformat() if not known.empty else listed_at
             metadata.append(row)
         relevant = [row for row in metadata if row['status']!='recalled' and
-            (('starting grid' in row['document_title'].lower() and row['session']=='R') or
+            (starting_grid_document(row['document_title'], row['session']) or
              'entry list' in row['document_title'].lower() or
              (row['document_type'] in {'infringement','stewards decision'} and 'Car ' in row['document_title']))]
-        relevant.sort(key=lambda r:('starting grid' not in r['document_title'].lower(),
-                                    -int(r['doc_number'].replace('Doc ','') or 0) if r['doc_number'].replace('Doc ','').isdigit() else 0))
+        # New documents get a turn before repeatedly reviewed documents can
+        # exhaust the per-run budget. Recheck grids first within each group.
+        def priority(row):
+            previous = state.get('documents',{}).get(row['document_url'],{})
+            return (bool(previous.get('checked_at_utc')),
+                    'starting grid' not in row['document_title'].lower(),
+                    previous.get('checked_at_utc',''),
+                    -int(row['doc_number'].replace('Doc ','')) if row['doc_number'].replace('Doc ','').isdigit() else 0)
+        relevant.sort(key=priority)
         rows = list(metadata)
         rosters = {}
         cache = directory/'cache'
@@ -186,7 +202,7 @@ def refresh(root,*,year=None,force=False,all_events=False,pdf_python=None,
             if (not force and previous.get('parser_version')==EXTRACTION_VERSION
                     and previous.get('parser_sha256')==parser_sha
                     and previous.get('published_at')==row['published_at']
-                    and previous.get('status')=='extracted' and pd.notna(checked)
+                    and previous.get('status') in {'extracted','not_applicable'} and pd.notna(checked)
                     and (current-checked).total_seconds()<21600 and 'starting grid' not in row['document_title'].lower()):
                 cached_skipped += 1
                 continue
@@ -195,22 +211,27 @@ def refresh(root,*,year=None,force=False,all_events=False,pdf_python=None,
                 'parser_version':EXTRACTION_VERSION}
             record['parser_sha256'] = parser_sha
             try:
-                if row['event'] not in rosters:
-                    rosters[row['event']] = (roster_loader or cached_roster)(root,year,row['event'])
-                roster = rosters[row['event']]
-                if roster.empty:
-                    raise ValueError('Same-event cached driver identities unavailable; retained for retry.')
+                # Preserve source evidence even if driver mapping cannot run yet.
                 content = fetch_fia_pdf(key,get=client,timeout=20)
                 sha = digest(content)
                 record['pdf_sha256'] = sha
                 path = cache/f'{sha}.pdf'
                 if not path.exists():
                     path.write_bytes(content)
+                record['pdf_path'] = str(path)
                 document = (extractor or extract_pdf)(path,pdf_python or config.get('pdf_python'))
                 extracted_text = json.dumps(document,indent=2)
                 text_path = cache/f'{sha}.{EXTRACTION_VERSION}.{digest(extracted_text.encode())[:12]}.json'
                 if not text_path.exists():
                     text_path.write_text(extracted_text,encoding='utf-8')
+                record['text_path'] = str(text_path)
+                record['layout_aware'] = any(page.get('columns') for page in document['pages'])
+                if row['event'] not in rosters:
+                    rosters[row['event']] = (roster_loader or cached_roster)(root,year,row['event'])
+                roster = rosters[row['event']]
+                if roster.empty:
+                    record['error_category'] = 'roster_unavailable'
+                    raise ValueError('Same-event cached driver identities unavailable; retained for retry.')
                 # Seeing a listing does not prove the later PDF version was
                 # available then. A newly parsed content hash starts now.
                 prior_version = existing[existing.document_url.eq(key)]
@@ -222,21 +243,28 @@ def refresh(root,*,year=None,force=False,all_events=False,pdf_python=None,
                     prior_version = prior_version.iloc[:0]
                 observed = pd.to_datetime(prior_version.get('first_seen_at_utc',pd.Series(dtype=str)),
                                           utc=True,errors='coerce').dropna()
-                seen = observed.min().isoformat() if not observed.empty else current.isoformat()
+                seen = observed.min().isoformat() if not observed.empty else pd.Timestamp(
+                    now or datetime.now(timezone.utc)).isoformat()
                 derived,kind = derived_rows(document,row,roster,sha,seen)
                 rows.extend(derived)
                 record.update(status='extracted',rows=len(derived),kind=kind,pdf_sha256=sha,
                               pdf_path=str(path),text_path=str(text_path))
                 if not derived and kind in {'penalty_evidence','other_evidence'}:
-                    record.update(status='review_required',error='No supported explicit grid decision; raw evidence retained.')
-                    failures.append(record)
+                    decision = explicit_decision_text(document)
+                    if decision and not re.search(r'\bgrid\b|pit\s*lane',decision,re.I):
+                        record.update(status='not_applicable',reason='Explicit decision has no grid sanction.')
+                    else:
+                        record.update(status='review_required',error='No supported explicit grid decision; raw evidence retained.')
+                        failures.append(record)
             except Exception as exc:
-                record.update(status='review_required',error_type=type(exc).__name__,error=str(exc)[:300])
+                record.update(status='waiting_for_roster' if record.get('error_category')=='roster_unavailable' else 'review_required',
+                              error_type=type(exc).__name__,error=str(exc)[:300])
                 failures.append(record)
             known_sha = set(existing.loc[existing.document_url.eq(key),'pdf_sha256'].dropna()) if 'pdf_sha256' in existing else set()
-            if (record['status']=='review_required' and 'starting grid' in row['document_title'].lower()
+            if (record['status'] in {'review_required','waiting_for_roster'} and 'starting grid' in row['document_title'].lower()
                     and record.get('pdf_sha256') and record['pdf_sha256'] not in known_sha):
-                rows.append({**row,'status':'review_required','first_seen_at_utc':current.isoformat(),
+                rows.append({**row,'status':'review_required',
+                    'first_seen_at_utc':pd.Timestamp(now or datetime.now(timezone.utc)).isoformat(),
                     'extraction_version':EXTRACTION_VERSION,'pdf_sha256':record.get('pdf_sha256',''),
                     'notes':record['error']})
             documents.append(record)
@@ -247,11 +275,13 @@ def refresh(root,*,year=None,force=False,all_events=False,pdf_python=None,
         temporary = index_path.with_name('fia_document_index.'+uuid4().hex+'.tmp')
         temporary.write_bytes(snapshot.read_bytes())
         os.replace(temporary,index_path)
-        report = {'status':'completed','year':year,'retrieved_at_utc':current.isoformat(),
+        pending = max(0,len(relevant)-len(documents)-cached_skipped)
+        report = {'status':'partial' if failures or pending else 'completed','year':year,'retrieved_at_utc':current.isoformat(),
             'listings':len(listings),'index_rows':len(merged),'index_sha256':digest(index_path.read_bytes()),
             'rows_added':len(merged)-len(existing),'documents':documents,'review_required':len(failures),
             'cached_documents':cached_skipped,
-            'pending_documents':max(0,len(relevant)-len(documents)-cached_skipped),
+            'pending_documents':pending,'requires_review':bool(failures or pending),
+            'waiting_for_roster':sum(r['status']=='waiting_for_roster' for r in documents),
             'index_backup':str(folder/'index_before.csv'),'applied_to_frozen_forecasts':False,
             'source_listing_url':url,'listing_sha256':digest(response.text.encode()),
             'parser_version':EXTRACTION_VERSION,'parser_sha256':parser_sha}
@@ -260,7 +290,9 @@ def refresh(root,*,year=None,force=False,all_events=False,pdf_python=None,
                   'retrieved_at_utc':current.isoformat(),'previous_index_preserved':True}
     (folder/'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     updated = {**state,'last_attempt_at_utc':current.isoformat(),'last_status':report['status'],
-               'last_report':str(folder/'report.json')}
+               'last_report':str(folder/'report.json'),
+               'requires_review':report.get('requires_review',report['status']=='failed'),
+               'waiting_for_roster':report.get('waiting_for_roster',0)}
     updated['documents'] = {**state.get('documents',{}),**{r['url']:r for r in documents}}
     atomic_json(state_path,updated)
     return {**report,'report_path':str(folder/'report.json')}

@@ -113,7 +113,10 @@ def _extract_actual_quali_grid_from_results(
         errors="coerce",
     )
 
-    output = output.dropna(subset=["Driver", "actual_grid_position"]).copy()
+    # A partial, repeated or fractional order cannot establish classification.
+    if (output.Driver.eq("").any() or output.Driver.duplicated().any()
+            or sorted(output.actual_grid_position.dropna()) != list(range(1, len(output) + 1))):
+        return pd.DataFrame()
 
     if output.empty:
         return output
@@ -178,7 +181,7 @@ def _extract_actual_quali_grid_from_laps(
     else:
         return pd.DataFrame()
 
-    valid = df["LapTimeSeconds"].notna()
+    valid = np.isfinite(df["LapTimeSeconds"]) & df["LapTimeSeconds"].gt(0)
 
     if "PitOutTime" in df.columns:
         valid = valid & df["PitOutTime"].isna()
@@ -257,9 +260,11 @@ def _extract_actual_grid(
     actual = _extract_actual_quali_grid_from_results(current_session)
 
     if not actual.empty:
-        return actual
+        return actual.assign(qualifying_source="actual_session_results")
 
-    return _extract_actual_quali_grid_from_laps(current_session)
+    return _extract_actual_quali_grid_from_laps(current_session).assign(
+        qualifying_source="qualifying_lap_proxy"
+    )
 
 
 def _extract_fia_official_grid(
@@ -273,7 +278,7 @@ def _extract_fia_official_grid(
     if grid.empty or "Driver" not in grid.columns or "fia_grid_position" not in grid.columns:
         return pd.DataFrame()
     positions = pd.to_numeric(grid['fia_grid_position'],errors='coerce')
-    if (grid.Driver.duplicated().any() or positions.isna().any()
+    if (grid.Driver.map(_normalise_driver).duplicated().any() or not np.isfinite(positions).all()
             or not positions.eq(positions.round()).all()
             or positions[positions.gt(0)].duplicated().any()):
         return pd.DataFrame()
@@ -318,8 +323,9 @@ def _extract_fia_official_grid(
     # Preserve the official pit-lane flag; the existing grid model approximates
     # these entrants after the last grid starter, not at position zero.
     pit_indices = output.index[output.fia_grid_position.eq(0)]
+    last_slot = max(len(output), int(output.fia_grid_position.max()))
     for order, index in enumerate(pit_indices, start=1):
-        output.loc[index, 'fia_grid_position'] = len(output) + order
+        output.loc[index, 'fia_grid_position'] = last_slot + order
     output["fia_grid_score"] = output["fia_grid_position"].astype(float)
 
     return output.sort_values(
@@ -515,7 +521,7 @@ def build_grid_features(
     Priority:
     1. FIA official starting grid when available
     2. Actual Q/SQ FastF1 session.results Position
-    3. Actual Q/SQ fastest-lap fallback
+    3. Q/SQ fastest-lap proxy (not classification evidence)
     4. Estimated grid from current/model pace
     """
 
@@ -525,7 +531,10 @@ def build_grid_features(
     output = model_features.copy()
     output["Driver"] = output["Driver"].map(_normalise_driver)
 
+    if output.Driver.eq("").any() or output.Driver.duplicated().any():
+        raise ValueError("Grid requires a unique driver roster.")
     grid_cols_to_remove = [
+        "qualifying_source",
         "actual_grid_team",
         "actual_grid_position",
         "actual_grid_score",
@@ -557,6 +566,11 @@ def build_grid_features(
         current_session=current_session,
         current_session_type=current_session_type,
     )
+    if not actual_grid.empty:
+        if (actual_grid.Driver.duplicated().any() or not set(actual_grid.Driver) <= set(output.Driver)
+                or (actual_grid.qualifying_source.eq("actual_session_results").all()
+                    and len(actual_grid) != len(output))):
+            actual_grid = pd.DataFrame()
     fia_grid = _extract_fia_official_grid(fia_context)
     if not fia_grid.empty and set(fia_grid.Driver) != set(output.Driver):
         # Never partly overlay a grid for a different or incomplete roster.
@@ -623,6 +637,9 @@ def build_grid_features(
     )
     output["fia_penalty_notes"] = output["fia_penalty_notes"].fillna("").astype(str)
 
+    if "qualifying_source" not in output:
+        output["qualifying_source"] = "unavailable"
+    output["qualifying_source"] = output["qualifying_source"].fillna("unavailable")
     output["grid_position"] = output["fia_grid_position"].fillna(
         output["actual_grid_position"]
     ).fillna(
@@ -644,6 +661,15 @@ def build_grid_features(
         errors="coerce",
     ).astype(int)
 
+    # Preserve the proxy order and place unmatched drivers in the remaining
+    # slots in model order. Never assign a slot already taken by a timed car.
+    if output.grid_position.duplicated().any():
+        missing = output.actual_grid_position.isna() & output.fia_grid_position.isna()
+        remaining = sorted(set(range(1, len(output) + 1)) - set(output.loc[~missing, "grid_position"]))
+        indices = output.loc[missing].sort_values(["estimated_grid_position", "Driver"]).index
+        if len(remaining) != len(indices):
+            raise ValueError("Ambiguous starting grid.")
+        output.loc[indices, "grid_position"] = remaining
     output["grid_source"] = np.select(
         [
             output["fia_grid_position"].notna(),
@@ -651,7 +677,7 @@ def build_grid_features(
         ],
         [
             "fia_official_grid",
-            "actual_session_results",
+            output["qualifying_source"],
         ],
         default="estimated_model_grid",
     )
@@ -675,10 +701,15 @@ def build_grid_features(
         ],
         [
             1.00,
-            1.00,
+            np.where(output.qualifying_source.eq("actual_session_results"), 1.00, 0.38),
         ],
         default=0.38,
     )
+
+    # Timing proxies belong in the model grid only. Keep classification
+    # columns empty so downstream consumers cannot mistake times for ranks.
+    proxy = output.qualifying_source.eq("qualifying_lap_proxy")
+    output.loc[proxy, ["actual_grid_score", "actual_grid_position"]] = np.nan
 
     output = output.sort_values(
         ["grid_position", "Driver"],

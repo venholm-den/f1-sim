@@ -104,11 +104,13 @@ def pick_teams(
     current: list[str] | tuple | None = None,
     bank: float | None = None,
     free_transfers: int | None = None,
+    max_transfers: int | None = None,
 ) -> list[dict]:
     """The best legal teams by expected points after transfer penalties, best first.
 
     With a current team the budget is its value at today's prices plus the
     bank, unless a budget is given.
+    An explicit transfer limit returns an empty list if no lineup fits it.
     """
     rules = {**FANTASY_SCORING['team'], **(rules or {})}
     multiplier = float(rules['boost_multiplier']) if boost else 1.0
@@ -154,14 +156,23 @@ def pick_teams(
 
     candidates = []
     for pair in range(len(team_sets)):
-        valid = np.flatnonzero(set_cost <= budget - pair_cost[pair] + 1e-9)
+        fits = set_cost <= budget - pair_cost[pair] + 1e-9
+        if max_transfers is not None:
+            fits &= set_changes + pair_changes[pair] <= max_transfers
+        valid = np.flatnonzero(fits)
         if not len(valid):
             continue
         changes = set_changes[valid] + pair_changes[pair]
         net = set_score[valid] + penalty * np.maximum(changes - free, 0)
-        order = np.argsort(-net, kind='stable')[:top]
+        if top == 1 and not np.isnan(net).any():
+            # argmax takes the first tied score, matching the stable sort.
+            order = (int(np.argmax(net)),)
+        else:
+            order = np.argsort(-net, kind='stable')[:top]
         candidates.extend((float(net[j] + pair_score[pair]), pair, int(valid[j])) for j in order)
     if not candidates:
+        if max_transfers is not None:
+            return []
         raise ValueError(f'No legal team fits a ${budget:.1f}m budget.')
     candidates.sort(key=lambda item: -item[0])
 
@@ -206,5 +217,6 @@ def team_distribution(
     totals = totals.add(teams.groupby('sim_id')['constructor_fantasy_points'].sum(), fill_value=0.0)
     if totals.empty:
         return None
+    totals += float(team.get('transfer_penalty', 0))
     return {'p10': float(totals.quantile(0.10)), 'p50': float(totals.quantile(0.50)),
             'p90': float(totals.quantile(0.90)), 'sims': int(len(totals))}

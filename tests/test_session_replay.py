@@ -118,3 +118,31 @@ def test_changed_archive_file_is_refused(tmp_path):
     file.write_bytes(data[:-1]+bytes([data[-1] ^ 1]))
     with pytest.raises(ValueError, match='checksum'):
         replay.replay(tmp_path, '2021/detailed/18_R')
+
+
+def test_elevation_combines_nearby_samples_and_rejects_unusable_profiles():
+    angle = np.arange(160)*2*np.pi/160
+    xy = np.column_stack([np.cos(angle), np.sin(angle)])*3000
+    outline = [dict(x=x, y=y) for x, y in xy]
+    samples = np.column_stack([xy, 1200+60*np.sin(angle)])
+    noise = samples.copy()
+    noise[::2, 2] = 0
+    noise[1::2, 2] = 1e6
+    profile = replay._elevation(outline, [samples, samples, samples, noise])
+    assert profile[0] == 0
+    assert 11 < np.ptp(profile) < 13
+    assert abs(profile[-1]) < .5
+    assert replay._elevation(outline, []) is None
+    assert replay._elevation(outline, [samples[:60]]*4) is None
+    assert replay._elevation(outline, [noise]*4) is None
+    samples[30:50, 2] += 5000
+    assert replay._elevation(outline, [samples]*4) is None
+
+
+def test_replay_rainfall_uses_archive_session_time(monkeypatch):
+    weather = pd.DataFrame({'Time': pd.to_timedelta([100, 160, 220], unit='s'),
+                            'Rainfall': [False, True, None]})
+    monkeypatch.setattr(replay, '_read', lambda *_: weather)
+    assert replay._rainfall({}) == []
+    assert replay._rainfall({'weather_samples': True}) == [
+        {'t': 100.0, 'rain': False}, {'t': 160.0, 'rain': True}]

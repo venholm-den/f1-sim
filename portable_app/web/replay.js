@@ -48,8 +48,9 @@ async function refreshReplaySessions() {
     .map((row) => `<option value="${escapeHtml(row.id)}">R${row.round} ${escapeHtml(row.event)} · ${escapeHtml(row.session)}${row.telemetry ? '' : ' · timing only'}</option>`).join('')}</optgroup>`).join('');
   if (replayState.sessions.some((row) => row.id === previous)) $('replaySession').value = previous;
   else if (replayState.sessions.length) $('replaySession').value = (replayState.sessions.find((row) => row.telemetry) || replayState.sessions[0]).id;
+  theatre.offerMonza(replayState.sessions);
   $('replayLoad').disabled = !replayState.sessions.length;
-  $('replayStatus').textContent = replayState.sessions.length
+  $('theatreStatus').textContent = replayState.sessions.length
     ? `${replayState.sessions.length} saved session${replayState.sessions.length === 1 ? '' : 's'}. Sessions marked "timing only" were downloaded without car telemetry.`
     : 'No detailed sessions are saved yet. Download seasons in Historical Data, with "car and position telemetry" ticked for the full replay.';
 }
@@ -57,7 +58,7 @@ async function refreshReplaySessions() {
 async function loadReplay() {
   pauseReplay();
   $('replayLoad').disabled = true;
-  $('replayStatus').textContent = 'Loading the saved session…';
+  $('theatreStatus').textContent = 'Loading the saved session…';
   try {
     const data = await api().replay_load($('replaySession').value);
     replayState.data = data;
@@ -65,19 +66,22 @@ async function loadReplay() {
     replayState.focus = null;
     replayState.t = data.start;
     replayState.orderKey = '';
-    $('replayTitle').textContent = `${data.year} ${data.event} · ${data.session}`;
+    replayState.totalLaps = Math.max(...Object.values(data.laps).flat().map(lap=>lap.lap));
+    $('theatreTitle').textContent = `Race Theatre · ${data.year} ${data.event} · ${data.session}`;
     $('replaySubtitle').textContent = `${data.drivers.length} drivers · ${sessionClock(data.end - data.start)} of timing`;
     $('replayScrub').min = data.start; $('replayScrub').max = data.end; $('replayScrub').step = 0.1;
     $('replayNote').textContent = data.positionsMessage || (data.outline.length ? '' : 'No circuit outline is available for this session.');
     $('lapChartTitle').textContent = data.race ? 'Lap chart' : 'Lap times';
     $('lapChartNote').textContent = data.race ? 'Position at the end of each lap. The top three are in colour; click any driver to highlight them.'
       : 'Representative lap times by lap number (in/out and slow laps hidden). The three fastest are in colour; click any driver to highlight them.';
-    $('replayStatus').textContent = data.telemetry ? 'Loaded with car and position telemetry.'
+    $('theatreStatus').textContent = data.telemetry ? `Recorded telemetry · ${data.elevation?'Estimated elevation':'Flat circuit'} · Illustrative scenery and passing lines · Synthesised engine audio`
       : 'Loaded from timing data. Car telemetry was not downloaded for this session.';
     buildReplayTrack();
+    theatre.load(data);
     renderLapChart();
     renderReplayEvents();
     renderReplayFrame(true);
+    applyLapChartFocus();
     setupTelemetryPickers();
   } finally {
     $('replayLoad').disabled = !replayState.sessions.length;
@@ -182,7 +186,8 @@ function renderReplayFrame(force = false) {
   if (!data) return;
   const t = replayState.t;
   const placed = {};
-  for (const [number, el] of Object.entries(replayState.cars || {})) {
+  const showMap = $('rideCamera').value === 'map';
+  if (showMap) for (const [number, el] of Object.entries(replayState.cars || {})) {
     const point = positionAt(number, t);
     el.style.display = point ? '' : 'none';
     if (point) {
@@ -195,8 +200,8 @@ function renderReplayFrame(force = false) {
   }
   $('replayScrub').value = t;
   const order = runningOrder(t);
-  hideCrowdedLabels(order, placed);
-  const totalLaps = Math.max(...Object.values(data.laps).flat().map((lap) => lap.lap));
+  if (showMap) hideCrowdedLabels(order, placed);
+  const totalLaps = replayState.totalLaps;
   $('replayClock').textContent = data.race
     ? `Lap ${Math.min(order[0].completed + 1, totalLaps)}/${totalLaps} · ${sessionClock(t - data.start)}`
     : `${sessionClock(t - data.start)} / ${sessionClock(data.end - data.start)}`;
@@ -207,10 +212,12 @@ function renderReplayFrame(force = false) {
   if (force || !replayState.orderAt || now - replayState.orderAt > 250) { replayState.orderAt = now; renderReplayOrder(t); }
   moveLapCursor(order[0].completed);
   markReplayEvent(t);
+  theatre.frame();
 }
 
 // Label only the focused car and the top three, and only where the codes do not overlap.
 function hideCrowdedLabels(order, placed) {
+  if (!replayState.view) return;
   const radius = replayState.view.size * 0.01, kept = [];
   const ranked = order.slice(0, 3).map((row) => String(row.driver.number)).filter((number) => placed[number]);
   Object.keys(placed).forEach((number) => replayState.cars[number].classList.add('label-hidden'));
@@ -241,6 +248,7 @@ function playReplay() {
 }
 function pauseReplay() {
   replayState.playing = false;
+  theatre.pause();
   cancelAnimationFrame(replayState.frame);
   $('replayPlay').textContent = '▶'; $('replayPlay').setAttribute('aria-label', 'Play');
 }
@@ -504,7 +512,8 @@ function hoverTelemetry(distance) {
 // Race events -----------------------------------------------------------------
 // Derived from timing only: track status changes, pit entries, cars that stop
 // well before the end, and each new fastest lap. Nothing is inferred beyond that.
-const NEUTRALISED = ['4', '5', '6'];
+const NEUTRALISED = ['4', '5', '6', '7'];
+const EVENT_LEAD = 5;
 function replayEvents(data) {
   const events = [], code = (number) => data.drivers.find((d) => d.number === number)?.code || number;
   let previous = null;
@@ -533,7 +542,7 @@ function replayEvents(data) {
   }
   if (data.race) {
     let best = Infinity;
-    laps.filter((lap) => !lap.deleted && lap.end != null && lap.lap > 1).sort((a, b) => a.end - b.end).forEach((lap) => {
+    laps.filter((lap) => !lap.deleted && !lap.pitIn && !lap.pitOut && lap.end != null && lap.lap > 1).sort((a, b) => a.end - b.end).forEach((lap) => {
       if (lap.time >= best) return;
       best = lap.time;
       const number = Object.keys(data.laps).find((n) => data.laps[n].includes(lap));
@@ -546,40 +555,91 @@ function replayEvents(data) {
 function renderReplayEvents() {
   const data = replayState.data, events = replayEvents(data);
   replayState.events = events;
-  replayState.eventIndex = -2;
-  const span = Math.max(1, data.end - data.start), at = (t) => ((t - data.start) / span * 100).toFixed(2);
-  $('replayEvents').innerHTML = events.length ? events.map((event, index) =>
-    `<li><button type="button" class="replay-event ${event.kind}" data-index="${index}"${event.number ? ` data-number="${escapeHtml(event.number)}"` : ''}><span class="event-time">${sessionClock(event.t - data.start)}</span><b>${escapeHtml(event.label)}</b>${event.detail ? `<small>${escapeHtml(event.detail)}</small>` : ''}</button></li>`).join('')
-    : '<li class="empty">No safety cars, pit stops or retirements in the timing data.</li>';
+  $('replayEventFilter').value = 'all';
+  $('replayEventFilter').disabled = !events.length;
+  renderReplayEventList();
   // Pins on the scrub bar for the moments that change a race: neutralisations, stops and retirements.
+  const span = Math.max(1, data.end - data.start), at = (t) => ((t - data.start) / span * 100).toFixed(2);
   $('replayPins').innerHTML = events.filter((e) => e.kind !== 'fastest').map((e) => `<i class="pin ${e.kind}" data-tone="${e.tone || ''}" style="left:${at(e.t)}%"></i>`).join('');
-  $('replayEvents').querySelectorAll('[data-index]').forEach((el) => el.addEventListener('click', () => {
-    const event = events[Number(el.dataset.index)];
-    // Start a few seconds early so the moment itself plays.
-    replayState.t = Math.max(data.start, event.t - EVENT_LEAD);
-    if (event.number && replayState.focus !== event.number) replayState.focus = event.number;
-    renderReplayFrame(true); applyLapChartFocus();
-  }));
 }
-// Highlight the latest event at or just ahead of the playhead, without re-rendering the list.
-// Jumping to an event starts five seconds early, so look the same distance ahead.
-const EVENT_LEAD = 5;
-function markReplayEvent(t) {
-  const events = replayState.events || [];
+
+function filterReplayEvents(events, filter) {
+  return events.filter(({kind}) => filter === 'all' || filter === kind || (filter === 'status' && kind === 'green'));
+}
+
+function renderReplayEventList() {
+  const data = replayState.data;
+  const filter = $('replayEventFilter').value;
+  const events = filterReplayEvents(replayState.events, filter);
+  replayState.visibleEvents = events;
+  replayState.eventIndex = null;
+  replayState.eventJump = null;
+  const list = $('replayEvents');
+  list.innerHTML = events.length ? events.map((event, index) =>
+    `<li><button type="button" class="replay-event ${event.kind}" data-index="${index}"><span class="event-time">${sessionClock(event.t - data.start)}</span><b>${escapeHtml(event.label)}</b>${event.detail ? `<small>${escapeHtml(event.detail)}</small>` : ''}</button></li>`).join('')
+    : `<li class="empty">${filter === 'all' ? 'No events in the timing data.' : 'No events in this category.'}</li>`;
+  list.scrollTop = 0;
+  markReplayEvent(replayState.t);
+}
+
+function jumpReplayEvent(index) {
+  const event = replayState.visibleEvents?.[index];
+  if (!event) return;
+  // Keep the selected row when several events share a timestamp or the same lead-in.
+  const t = Math.max(replayState.data.start, event.t - EVENT_LEAD);
+  replayState.eventJump = {index, t};
+  replayState.t = t;
+  if (event.number) replayState.focus = event.number;
+  renderReplayFrame(true);
+  applyLapChartFocus();
+  revealReplayEvent();
+}
+
+function activeReplayEventIndex(events, t, jump) {
+  if (jump?.t === t) return jump.index;
   let index = -1;
   for (let i = 0; i < events.length && events[i].t <= t + EVENT_LEAD; i++) index = i;
+  return index;
+}
+
+function replayEventTargets(events, t, jump) {
+  if (jump?.t === t) {
+    return {previous: jump.index - 1, next: jump.index + 1 < events.length ? jump.index + 1 : -1};
+  }
+  return {
+    previous: events.findLastIndex((event) => event.t <= t),
+    next: events.findIndex((event) => event.t > t),
+  };
+}
+
+function markReplayEvent(t) {
+  const events = replayState.visibleEvents || [];
+  if (replayState.eventJump?.t !== t) replayState.eventJump = null;
+  replayState.eventTargets = replayEventTargets(events, t, replayState.eventJump);
+  $('replayEventPrevious').disabled = replayState.eventTargets.previous === -1;
+  $('replayEventNext').disabled = replayState.eventTargets.next === -1;
+  const index = activeReplayEventIndex(events, t, replayState.eventJump);
   if (index === replayState.eventIndex) return;
   replayState.eventIndex = index;
   $('replayEvents').querySelectorAll('.replay-event').forEach((el) => {
     const i = Number(el.dataset.index);
     el.classList.toggle('current', i === index);
     el.classList.toggle('past', i < index);
+    if (i === index) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
   });
-  const current = $('replayEvents').querySelector('.replay-event.current');
-  if (current && replayState.playing) current.scrollIntoView({block: 'nearest'});
+  if (replayState.playing) revealReplayEvent();
 }
 
-const replaySpeeds = ['1', '4', '16', '64'];
+function revealReplayEvent() {
+  const list = $('replayEvents');
+  const current = list.querySelector('.replay-event.current');
+  if (!current) return;
+  const offset = current.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  if (offset < 0 || offset + current.offsetHeight > list.clientHeight) list.scrollTop += offset;
+}
+
+const replaySpeeds = ['0.25', '0.5', '1', '2', '4', '16', '64'];
 function replayKey(event) {
   if (state.view !== 'replay' || !replayState.data || event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.target.closest('input:not([type=range]), select, textarea')) return;
@@ -594,10 +654,12 @@ function replayKey(event) {
   } else if (event.key === ',' || event.key === '.') {
     const at = replaySpeeds.indexOf($('replaySpeed').value);
     $('replaySpeed').value = replaySpeeds[Math.min(replaySpeeds.length - 1, Math.max(0, at + (event.key === '.' ? 1 : -1)))];
+    theatre.frame();
   } else if (event.key === 'Escape' && replayState.focus) { replayState.focus = null; renderReplayFrame(true); applyLapChartFocus(); }
 }
 
 function initReplay() {
+  theatre.init();
   document.addEventListener('keydown', replayKey);
   $('replayLoad').addEventListener('click', () => safeAction(loadReplay));
   $('replayRefresh').addEventListener('click', () => safeAction(refreshReplaySessions));
@@ -605,6 +667,13 @@ function initReplay() {
   $('replayBack').addEventListener('click', () => stepReplayLap(-1));
   $('replayForward').addEventListener('click', () => stepReplayLap(1));
   $('replayScrub').addEventListener('input', () => { if (!replayState.data) return; replayState.t = Number($('replayScrub').value); renderReplayFrame(true); });
+  $('replayEventFilter').addEventListener('change', renderReplayEventList);
+  $('replayEventPrevious').addEventListener('click', () => jumpReplayEvent(replayState.eventTargets.previous));
+  $('replayEventNext').addEventListener('click', () => jumpReplayEvent(replayState.eventTargets.next));
+  $('replayEvents').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-index]');
+    if (button) jumpReplayEvent(Number(button.dataset.index));
+  });
   $('telADriver').addEventListener('change', () => fillLapSelect($('telALap'), $('telADriver').value));
   $('telBDriver').addEventListener('change', () => { $('telBLap').disabled = !$('telBDriver').value; fillLapSelect($('telBLap'), $('telBDriver').value); });
   $('telCompare').addEventListener('click', () => safeAction(loadTelemetry));
@@ -615,4 +684,4 @@ function initReplay() {
   });
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { replayEvents, riverLeaders };
+if (typeof module !== 'undefined' && module.exports) module.exports = { replayEvents, filterReplayEvents, activeReplayEventIndex, replayEventTargets, riverLeaders };

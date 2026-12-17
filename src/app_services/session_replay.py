@@ -156,6 +156,55 @@ def _track_status(files):
             for _, row in frame.iterrows()]
 
 
+def _elevation(outline, samples):
+    """Median height near each reference point, in metres relative to the start."""
+    if not samples or len(outline) < 20:
+        return None
+    points = np.concatenate(samples)
+    points = points[np.isfinite(points).all(axis=1) & (points[:, 2] != 0)]
+    if not len(points):
+        return None
+    points = points[points[:, 0].argsort()]
+    xy = np.array([(p['x'], p['y']) for p in outline])
+    heights = np.full(len(xy), np.nan)
+    # Archive coordinates are decimetres. Limit the neighbourhood to 9 m
+    # so that distant pieces of the circuit do not contribute to the grade.
+    for i, (x, y) in enumerate(xy):
+        lo, hi = np.searchsorted(points[:, 0], [x-90, x+90])
+        local = points[lo:hi]
+        near = local[(local[:, 0]-x)**2 + (local[:, 1]-y)**2 <= 90**2, 2]
+        if len(near) >= 3:
+            heights[i] = np.median(near) / 10
+    good = np.isfinite(heights)
+    if good.mean() < .85:
+        return None
+    distance = np.linalg.norm(xy-np.roll(xy, 1, axis=0), axis=1).cumsum()
+    length = distance[-1]
+    if length <= 0:
+        return None
+    # Smooth at uniform spatial intervals, across the start/finish seam too.
+    grid = np.linspace(0, length, max(20, min(5000, int(length/50))), endpoint=False)
+    z = np.interp(grid, distance[good], heights[good], period=length)
+    z = np.median([np.roll(z, i) for i in range(-3, 4)], axis=0)
+    z = np.mean([np.roll(z, i) for i in range(-4, 5)], axis=0)
+    if np.max(np.abs(z-np.roll(z, 1))) > .25*length/len(grid)/10 or np.ptp(z) < .3:
+        return None
+    result = np.interp(distance, grid, z, period=length)
+    return np.round(result-result[0], 3).tolist()
+
+
+def _rainfall(files):
+    if 'weather_samples' not in files:
+        return []
+    weather = _read(files, 'weather_samples')
+    if not {'Time', 'Rainfall'}.issubset(weather):
+        return []
+    seconds = archive_telemetry._seconds(weather.Time)
+    return [{'t': float(t), 'rain': _flag(rain)} for t, rain in zip(seconds, weather.Rainfall)
+            if pd.notna(t) and pd.notna(rain)]
+
+
+
 def replay(root, session_id, step=1.0):
     saved, files = _open(root, session_id)
     if 'laps' not in files:
@@ -181,10 +230,21 @@ def replay(root, session_id, step=1.0):
                                        'use timing data. Download it again in Historical Data with telemetry to see cars on track.')
         return _clean(payload)
     grid = np.arange(begin, finish+step, step)
+    elevation_samples = []
     for driver in drivers:
         table = 'position_'+driver['number']
         if table in files:
-            payload['positions'][driver['number']] = _resample(archive_telemetry._position_samples(_read(files, table)), grid)
+            samples = archive_telemetry._position_samples(_read(files, table))
+            payload['positions'][driver['number']] = _resample(samples, grid)
+            if len(elevation_samples) < 5 and 'Z' in samples:
+                valid = samples.seconds.between(begin, finish)
+                if 'Status' in samples:
+                    valid &= samples.Status.astype(str).str.lower().eq('ontrack')
+                xyz = samples.loc[valid, ['X', 'Y', 'Z']].copy()
+                xyz['Z'] = pd.to_numeric(xyz.Z, errors='coerce')
+                elevation_samples.append(xyz.to_numpy(dtype=float))
+    payload['elevation'] = _elevation(payload['outline'], elevation_samples)
+    payload['weather'] = _rainfall(files)
     missing = [driver['code'] for driver in drivers if not payload['positions'].get(driver['number'])]
     if missing:
         payload['positionsMessage'] = f"No position data for {', '.join(missing)}."

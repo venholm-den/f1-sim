@@ -72,6 +72,22 @@ def test_unavailable_readiness_uses_schedule_fallback():
     assert late['session_evidence']['FP3'] == 'schedule_fallback_3h'
 
 
+def test_2027_bahrain_opener_uses_confirmed_fp1_before_sprint_qualifying():
+    bahrain = pd.DataFrame([{'RoundNumber': 1, 'EventName': 'Bahrain Grand Prix', 'Location': 'Sakhir',
+        'Session1': 'Practice 1', 'Session1DateUtc': '2027-03-12T11:30:00Z',
+        'Session2': 'Sprint Qualifying', 'Session2DateUtc': '2027-03-12T15:30:00Z',
+        'Session3': 'Sprint', 'Session3DateUtc': '2027-03-13T12:00:00Z',
+        'Session4': 'Qualifying', 'Session4DateUtc': '2027-03-13T16:00:00Z',
+        'Session5': 'Race', 'Session5DateUtc': '2027-03-14T15:00:00Z'}])
+    cutoff = '2027-03-12T13:00:00Z'
+    ready = beta.select_next_race(bahrain, 2027, cutoff, session_ready=lambda *_: True)
+    assert ready['session'] == 'FP1'
+    assert ready['available_sessions'] == ['FP1']
+    assert ready['venue']['race_laps'] == 54
+    unavailable = beta.select_next_race(bahrain, 2027, cutoff, session_ready=lambda *_: None)
+    assert unavailable['session'] == 'PRE'
+
+
 @pytest.mark.parametrize('states,has_laps,expected', [
     (['Started'], True, False),
     (['Started', 'Aborted'], True, False),
@@ -89,18 +105,34 @@ def test_readiness_requires_completed_status_and_usable_data(states, has_laps, e
     assert beta.completed_session_data(session) is expected
 
 
-def test_forecast_freezes_exact_pipeline_results_without_second_simulation(tmp_path, monkeypatch):
+@pytest.mark.parametrize('stage', ['Q', 'FP1', 'SQ'])
+def test_forecast_freezes_exact_pipeline_results_without_second_simulation(tmp_path, monkeypatch, stage):
     from src.app_services import run_service
     from src import simulate
+    from src.fantasy_draws import FANTASY_DRAWS_FILE
+    from src.sprint import SPRINT_GRID_FILE
     context = beta.select_next_race(schedule(), 2024, '2024-07-06T19:00:00Z')
-    context['race_start_utc'] = '2099-07-07T14:00:00Z'
+    context.update(race_start_utc='2099-07-07T14:00:00Z', session=stage, sprint_weekend=stage != 'Q')
+    if stage != 'Q':
+        context.update(available_sessions=['FP1', 'SQ'] if stage == 'SQ' else ['FP1'],
+                       session_evidence={name: 'completed_session_data' for name in ('FP1', stage)})
     monkeypatch.setattr(simulate, 'simulate_races', lambda *args, **kwargs: pytest.fail('Second simulation'))
 
     def pipeline(config_path, callback):
         config = json.loads(config_path.read_text())
         assert config['outputs']['save_report_images'] is True
         assert config['outputs']['post_to_discord'] is False
+        assert config['outputs']['save_fantasy_draws'] is (stage != 'Q')
         source = __import__('pathlib').Path(config['outputs']['output_dir'])
+        if stage != 'Q':
+            assert config['run']['session'] == 'FP1'
+            assert config['run']['weekend_sessions'] == ['FP1']
+            assert config['run']['sprint_grid_session'] == stage
+            assert config['model']['sprint_model'] == 'sprint_v1'
+            (source / SPRINT_GRID_FILE).write_text(json.dumps({'requested_session': stage}))
+            (source / FANTASY_DRAWS_FILE).write_bytes(b'simulation draws fixture')
+        else:
+            assert config['run']['session'] == 'Q'
         (source / 'driver_model_features.csv').write_text('Driver,Team\nA,T\n')
         (source / 'baseline_race_features.csv').write_text('Driver,source_year,source_event\nA,2024,Prior GP\n')
         (source / 'simulation_summary.csv').write_text('Driver,win_chance,avg_fantasy_points\nA,1.0,42.0\n')
@@ -115,6 +147,11 @@ def test_forecast_freezes_exact_pipeline_results_without_second_simulation(tmp_p
     beta.run_forecast(tmp_path, {'n_sims': 100, 'seed': 42, 'overtaking_difficulty': .55}, context=context)
     assert (tmp_path / 'frozen/simulation_summary.csv').read_bytes() == (tmp_path / 'source/simulation_summary.csv').read_bytes()
     assert 'driver_roster.csv' in beta.verified_snapshot(tmp_path)['files']
+    if stage != 'Q':
+        manifest = beta.verified_snapshot(tmp_path)
+        assert manifest['context']['session'] == stage
+        assert manifest['files'][SPRINT_GRID_FILE] == beta.digest(tmp_path/'source'/SPRINT_GRID_FILE)
+        assert manifest['files'][FANTASY_DRAWS_FILE] == beta.digest(tmp_path/'source'/FANTASY_DRAWS_FILE)
     assert (tmp_path / 'frozen/baseline_race_features.csv').read_bytes() == (tmp_path / 'source/baseline_race_features.csv').read_bytes()
     assert json.loads((tmp_path / 'frozen/race_weather.json').read_text())['status'] == 'capture_failed'
 

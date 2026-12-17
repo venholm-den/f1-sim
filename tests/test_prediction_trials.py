@@ -16,6 +16,37 @@ from src.stage_ensemble_benchmark import digest
 from src.venues import resolve_venue
 
 
+def test_renewal_can_pin_a_rebenchmarked_grid_candidate_without_changing_mappings(workspace):
+    root, _ = workspace
+    path = root/'grid_candidate.json'
+    candidate = {'model': 'grid_influence_v1', 'activated': False, 'promotion_approved': False,
+                 'created_at_utc': '2026-06-08T13:01:30Z',
+                 'selected_on_development': dict.fromkeys(('PRE', 'FP2', 'Q'), 'active_times_125'),
+                 'source_sha256': {name: digest(root/'src'/name)
+                                   for name in ('grid_influence.py', 'circuit_calibration.py', 'venues.py')}}
+    path.write_text(json.dumps(candidate))
+    ensemble = root/'ensemble_config.json'
+    config = register_suite(root, ensemble, now='2026-06-08T13:02:00Z', grid_candidate_path=path)
+    (root/CONFIG).write_text(json.dumps(config))
+    old = root/config['suite_path']
+    old_candidate = (old.parent/'grid_candidate.json').read_bytes()
+
+    venues = root/'src/venues.py'
+    venues.write_text('updated venue definitions')
+    candidate['source_sha256']['venues.py'] = digest(venues)
+    candidate['selected_on_development']['PRE'] = 'uniform_055'
+    path.write_text(json.dumps(candidate))
+    with pytest.raises(ValueError, match='retain the predecessor grid mappings'):
+        renew_suite(root, ensemble, grid_candidate_path=path, now='2026-06-08T13:03:00Z')
+    candidate['selected_on_development']['PRE'] = 'active_times_125'
+    path.write_text(json.dumps(candidate))
+    renewed = renew_suite(root, ensemble, grid_candidate_path=path, now='2026-06-08T13:03:00Z')
+    new = root/renewed['suite_path']
+    assert (new.parent/'grid_candidate.json').read_bytes() == path.read_bytes()
+    assert (old.parent/'grid_candidate.json').read_bytes() == old_candidate
+    assert json.loads(new.read_text())['predecessor']['suite_sha256'] == config['suite_sha256']
+
+
 def test_grid_candidate_is_pinned_and_captured_with_matched_control(workspace):
     root, forecast = workspace
     candidate = {'model': 'grid_influence_v1', 'activated': False, 'promotion_approved': False,
@@ -75,7 +106,7 @@ def workspace(tmp_path):
         path=tmp_path/'src'/name;path.parent.mkdir(parents=True,exist_ok=True)
         path.write_bytes((source/'src'/name).read_bytes())
     f=pd.DataFrame({'Driver':[f'D{i:02}' for i in range(12)],'Team':['T'+str(i//2) for i in range(12)],
-        'grid_position':range(1,13),'grid_source':'actual_session_results','grid_confidence':1.,
+        'q_rank':range(1,13),'grid_position':range(1,13),'grid_source':'actual_session_results','grid_confidence':1.,
         'quali_pace_score':np.arange(12)*.05,'race_pace_score':np.arange(12)[::-1]*.1,
         'long_run_pace_score':np.arange(12)[::-1]*.1,'tyre_deg_score':.01,'strategy_score':.2,
         'reliability_score':.1,'performance_uncertainty':1.8,'estimated_race_laps':52,
@@ -239,10 +270,47 @@ def test_corrupted_predictions_or_partial_official_results_never_score(workspace
     result=capture_trial(root,forecast,now='2026-06-08T13:03:00Z',loader=loader);folder=Path(result['folder'])
     actual=official_job(root,forecast)/'actual_results.csv'
     pd.read_csv(actual).iloc[:-1].to_csv(actual,index=False)
-    assert score_trials(root,now='2026-06-10T12:00:00Z')[0]['status']=='score_failed'
+    assert score_trials(root,now='2026-06-10T12:00:00Z')[0]['status']=='roster_mismatch'
     assert not (folder/'score.json').exists()
     (folder/'single_pace.csv').write_text('changed')
     assert score_trials(root,now='2026-06-10T12:00:00Z')[0]['status']=='score_failed'
+
+
+def test_fia_repair_requires_matching_evidence_and_roster(workspace):
+    root, forecast = workspace
+    trial = Path(capture_trial(root, forecast, now='2026-06-08T13:03:00Z', loader=loader)['folder'])
+    official = official_job(root, forecast)
+    actual_path = official/'actual_results.csv'
+    actual = pd.read_csv(actual_path)
+    actual.loc[0, 'actual_result_source'] = 'fia_final_classification'
+    actual.to_csv(actual_path, index=False)
+    job_score = official/'score.json'
+    score = json.loads(job_score.read_text())
+    score['result_sources'] = ['fastf1_results', 'fia_final_classification']
+    job_score.write_text(json.dumps(score))
+    now = '2026-06-10T12:00:00Z'
+    assert score_trials(root, now=now)[0]['status'] == 'score_failed'
+
+    context = json.loads((trial/'manifest.json').read_text())['context']
+    evidence = {key: context[key] for key in ('year', 'round', 'event')}
+    evidence.update(added_drivers=['replacement'], official_classification='https://www.fia.com/decision.pdf')
+    evidence_path = official/'classification_evidence.json'
+    evidence_path.write_text(json.dumps(evidence))
+    assert score_trials(root, now=now)[0]['status'] == 'score_failed'
+    actual.loc[0, 'Driver'] = 'replacement'
+    actual.to_csv(actual_path, index=False)
+    mismatch, = score_trials(root, now=now)
+    assert mismatch['status'] == 'roster_mismatch'
+    assert mismatch['forecast_only'] == ['D00'] and mismatch['official_only'] == ['replacement']
+    assert not (trial/'score.json').exists()
+
+    actual.loc[0, 'Driver'] = 'D00'
+    actual.to_csv(actual_path, index=False)
+    evidence['added_drivers'] = ['D00']
+    evidence_path.write_text(json.dumps(evidence))
+    assert score_trials(root, now=now)[0]['status'] == 'scored'
+    metadata = json.loads((trial/'score.json').read_text())
+    assert metadata['classification_evidence_sha256'] == digest(evidence_path)
 
 
 def test_existing_forecast_scheduler_attempts_three_way_shadow_on_every_check(tmp_path,monkeypatch):
@@ -310,8 +378,11 @@ def test_review_gate_requires_six_paired_races_and_no_probability_regression(tmp
     for number in range(6):
         folder=tmp_path/'outputs/prediction_trials/captures'/str(number);folder.mkdir(parents=True)
         manifest={'context':{'year':2026,'round':number+8,'session':'Q','event':'GP'},
-            'suite_sha256':'suite','created_at_utc':'2026-06-08T13:03:00Z','availability':{'practice':{'coverage':1}},
+            'suite_sha256':'suite','created_at_utc':'2026-06-08T13:03:00Z','availability':{'practice':{'coverage':1}, 'recent_form':{'available':True}},
+            'files':{'qualifying_order.csv':'fixture'},
             'stronger_grid_applicable':True}
+        pd.DataFrame({'Driver':['A','B'],'q_rank':[1,2]}).to_csv(folder/'features.csv',index=False)
+        pd.DataFrame({'Driver':['A','B'],'avg_finish':[1,2]}).to_csv(folder/'qualifying_order.csv',index=False)
         (folder/'manifest.json').write_text(json.dumps(manifest))
         payload={'manifest_sha256':digest(folder/'manifest.json'),'actual_results_sha256':digest(actual),
             'official_score_folder':str(actual.parent),
@@ -461,3 +532,37 @@ def test_renewal_refuses_tampered_predecessor_inputs(workspace):
     (path.parent/'results.csv').write_text('tampered')
     with pytest.raises(ValueError, match='input checksum'):
         renew_suite(root, root/'ensemble_config.json')
+
+
+def test_unverified_legacy_order_is_not_a_qualifying_comparator():
+    from src.app_services.prediction_trials import _apply_qualifying
+    rows = pd.DataFrame(dict(Driver=['A','B'], grid_source='actual_session_results',
+                             actual_grid_position=[1,2], actual_grid_score=[80.,81.], q_rank=np.nan))
+    _apply_qualifying(rows, rows.copy())
+    assert rows.grid_source.eq('unverified_qualifying').all()
+
+
+def test_recent_form_is_pinned_before_cutoff_and_never_uses_target(workspace):
+    import os
+    from src.app_services.prediction_trials import _form_snapshot
+    root, forecast = workspace
+    folder = official_job(root,forecast)
+    job = json.loads((folder/'job.json').read_text())
+    job.update(finished_at='2026-06-09T22:01:00Z', race_key=[2026,'British Grand Prix'])
+    (folder/'job.json').write_text(json.dumps(job))
+    score = json.loads((folder/'score.json').read_text())
+    score.update(drivers=12, evaluated_at_utc='2026-06-09T22:00:00Z')
+    (folder/'score.json').write_text(json.dumps(score))
+    stamp = pd.Timestamp(job['finished_at']).timestamp()
+    for path in folder.iterdir():
+        os.utime(path,(stamp,stamp))
+    archive = pd.read_csv(root/'results.csv')
+    target = dict(year=2026, round=9, event='Next GP', data_cutoff_utc='2026-06-09T22:00:30Z')
+    assert not _form_snapshot(root, target, archive)[1]['jobs']
+    target['data_cutoff_utc'] = '2026-06-10T00:00:00Z'
+    rows, packet = _form_snapshot(root, target, archive)
+    assert sorted(rows.Round.unique()) == [4,5,6,7,8]
+    assert packet['jobs'][0]['actual_sha256'] == digest(folder/'actual_results.csv')
+    assert not _form_snapshot(root, dict(target, round=8), archive)[1]['jobs']
+    os.utime(folder/'actual_results.csv',(stamp+86400,stamp+86400))
+    assert not _form_snapshot(root, target, archive)[1]['jobs']

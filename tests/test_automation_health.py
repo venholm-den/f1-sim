@@ -10,6 +10,8 @@ from src.app_services.automation_health import record, summarize
     ({'discord':{'ok':False,'delivery_state':'pending','skipped':True}}, 'waiting', 0),
     ({'post_race':[{'status':'waiting_for_results'}]}, 'waiting', 0),
     ({'fantasy_collection':{'status':'error'}}, 'warning', 0),
+    ({'fia_collection':{'status':'partial','requires_review':True}}, 'warning', 0),
+    ({'fia_collection':{'status':'completed','documents':[{'status':'waiting_for_roster'}]}}, 'warning', 0),
     ({'ensemble_shadow':{'status':'capture_failed'}}, 'warning', 0),
     ({'classification_checks':{'status':'access_unavailable'}}, 'warning', 0),
     ({'post_race':[{'status':'completed','classification_checks':{'status':'capture_failed'}}]}, 'warning', 0),

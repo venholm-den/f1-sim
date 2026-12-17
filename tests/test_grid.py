@@ -11,7 +11,7 @@ class FakeQualifyingSession:
             {
                 "Abbreviation": ["RUS", "HAM", "ANT", "LEC"],
                 "TeamName": ["Mercedes", "Ferrari", "Mercedes", "Ferrari"],
-                "Position": [1, 2, 3, 10],
+                "Position": [1, 2, 3, 4],
             }
         )
 
@@ -47,7 +47,7 @@ def test_grid_uses_actual_qualifying_results_when_available() -> None:
     assert grid["RUS"] == 1
     assert grid["HAM"] == 2
     assert grid["ANT"] == 3
-    assert grid["LEC"] == 10
+    assert grid["LEC"] == 4
     assert set(source.values()) == {"actual_session_results"}
 
 
@@ -139,3 +139,25 @@ def test_estimated_grid_does_not_mix_raw_lap_time_with_model_gap_scale() -> None
     assert current_pace["NOR"] == 1.4
     assert grid["ANT"] == 1
     assert grid["PER"] > grid["NOR"]
+
+
+def test_partial_timing_proxy_cannot_claim_official_slots():
+    session = FakeQualifyingSession()
+    session.results.loc[1, 'Position'] = 1
+    session.laps = pd.DataFrame({'Driver':['LEC','RUS','HAM'], 'LapTimeSeconds':[83.,82.,81.]})
+    features = pd.DataFrame({'Driver':['ANT','RUS','HAM','LEC'], 'model_pace':[0.,1.,2.,3.]})
+    rows = build_grid_features(features, pd.DataFrame(), 'Q', session)
+    assert rows.grid_position.tolist() == [1, 2, 3, 4]
+    assert rows.Driver.tolist() == ['HAM','RUS','LEC','ANT']
+    assert rows.actual_grid_position.isna().all()
+    assert rows.grid_confidence.lt(1).all()
+    assert set(rows.grid_source) == {'qualifying_lap_proxy','estimated_model_grid'}
+
+
+def test_gapped_or_fractional_classification_cannot_be_official():
+    features = pd.DataFrame({'Driver':['ANT','RUS','HAM','LEC'], 'model_pace':[0.,1.,2.,3.]})
+    for position in [10, 4.5, None]:
+        session = FakeQualifyingSession()
+        session.results['Position'] = [1,2,3,position]
+        rows = build_grid_features(features, pd.DataFrame(), 'Q', session)
+        assert rows.grid_source.eq('estimated_model_grid').all()

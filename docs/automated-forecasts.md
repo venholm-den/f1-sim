@@ -8,6 +8,15 @@ Known live, interrupted or data-empty sessions are excluded. When readiness is
 unavailable, the conservative scheduled-start-plus-three-hours fallback is used,
 so the runner does not assume data is available immediately at session end.
 
+For the 2027 Bahrain opener, a missing or incomplete FastF1 timetable falls
+back to the five UTC session starts published on
+[Formula 1's Bahrain event page](https://www.formula1.com/en/racing/2027/bahrain).
+Forecasts and the weekend briefing identify the fallback source. A PRE
+forecast freezes the timetable in its context and reuses it to identify the
+event in the simulation. When using the fallback, FP1 and subsequent stages
+require genuine completed FastF1 timing for the matching event, even after
+the usual three-hour interval. The Fantasy deadline comes from the game.
+
 Each race/session combination is run once after a valid frozen snapshot exists.
 A failed download remains visible in Simulation Centre and is retried at the
 next scheduled check. The runner holds the same workspace lock as Simulation

@@ -3,6 +3,7 @@ const pages = {
   drivers: ['Drivers', 'Season form and team-mate head-to-heads from the local race archive.'],
   accuracy: ['Accuracy', 'How frozen forecasts scored against the official results.'],
   scenario: ['What if', 'Change one thing, run it against Race setup, and compare.'],
+  research: ['Research Lab', 'Inspect paired experiments, evidence reports and prospective cohorts.'],
   nextforecast: ['Freeze a forecast', 'Run and freeze the forecast for the next race so it can be scored afterwards.'],
   hub: ['Race weekend', 'The forecast, the schedule and the title fight for the selected Grand Prix.'],
   setup: ['Race setup', 'Configure your race simulation parameters and output preferences.'],
@@ -61,19 +62,20 @@ function navigate(view) {
   $('viewSubtitle').textContent = pages[view]?.[1] || '';
   document.querySelector('.main').scrollTop = 0;
   updateContext();
-  document.querySelector('.context-strip').hidden = ['historical','training','replay','championship','drivers','accuracy','nextforecast'].includes(view);
+  document.querySelector('.context-strip').hidden = ['historical','training','replay','championship','drivers','accuracy','nextforecast','research'].includes(view);
   // PC following only changes what Setup and Results show; Settings has the full controls.
   document.querySelector('.automation-strip').hidden = !['setup','dashboard'].includes(view);
   if (typeof pauseReplay === 'function' && view !== 'replay') pauseReplay();
   if (view === 'replay') safeAction(refreshReplaySessions);
   clearTimeout(trainingState.timer);
   clearTimeout(fantasyArchive.timer);
-  if(view==='fantasy'){safeAction(()=>refreshFantasyArchive());safeAction(pickFantasyTeam);}
+  if(view==='fantasy'){safeAction(()=>refreshFantasyArchive());safeAction(openFantasyPicker);}
   if(view==='championship')safeAction(()=>refreshChampionship());
   if(view==='hub')safeAction(refreshHub);
   if(view==='drivers')safeAction(refreshDrivers);
   if(view==='accuracy')safeAction(refreshAccuracy);
   if(view==='scenario')renderScenarioControls();
+  if(view==='research')safeAction(refreshResearch);
   if(view==='nextforecast')safeAction(refreshNextForecast);
   if(view==='training')safeAction(refreshModelTraining);
   if (typeof refreshHistoricalLibrary === 'function') {
@@ -385,20 +387,76 @@ async function fetchRaceWeather() {
   state.setupWeather={...report,event:state.setupOptions?.trackProfile?.event || selected.event};
   renderRaceForecast();updateWorkbenchContext();notify('Race forecast captured locally. Driver probabilities are unchanged.');
 }
-async function loadComparisonHistory() {
-  const history=(await api().workbench_history()).history || [];
-  const runs=history.filter(r=>['monte_carlo','forecast'].includes(r.kind) && ['completed','existing'].includes(r.status));
-  ['compareA','compareB'].forEach((id,index)=>{const selected=$(id).value;$(id).innerHTML=runs.map(r=>`<option value="${escapeHtml(r.id)}">${escapeHtml(r.label)} · ${escapeHtml(r.created_at?.slice(0,16)||'')}</option>`).join('');if(runs.some(r=>r.id===selected))$(id).value=selected;else if(runs[index])$(id).value=runs[index].id;});
-  $('compareRuns').disabled=runs.length<2;
-  // A baseline-plus-candidate pair opens straight into its comparison.
-  const preset=state.comparePreset, find=dir=>runs.find(r=>r.outputDir===dir)?.id;
-  if(preset && find(preset.baseline) && find(preset.candidate)){
-    state.comparePreset=null;$('compareA').value=find(preset.baseline);$('compareB').value=find(preset.candidate);
-    renderTable('comparisonTable',await api().workbench_compare($('compareA').value,$('compareB').value));
-    notify('Run A is the established model and Run B the candidate, both with the same seed.');
-    return;
+let comparisonRequest = 0;
+let activeComparison = null;
+
+function resetComparison() {
+  comparisonRequest++;
+  activeComparison = null;
+  $('comparisonResults').hidden = true;
+  const first = $('compareA'), second = $('compareB');
+  const canCompare = first.value && second.value && first.value !== second.value;
+  $('compareRuns').disabled = !canCompare;
+  let message = 'Compare the selected runs to see what changed.';
+  if (!first.options.length) message = 'No saved runs yet. Run a simulation from Race setup first.';
+  else if (first.options.length === 1) message = 'Save a second run to compare.';
+  else if (!canCompare) message = 'Choose a different run for Run B.';
+  $('comparisonStatus').textContent = message;
+}
+
+async function compareSelectedRuns() {
+  resetComparison();
+  if ($('compareRuns').disabled) return false;
+  const request = comparisonRequest;
+  $('compareRuns').disabled = true;
+  $('comparisonStatus').textContent = 'Comparing saved runs…';
+  try {
+    const result = await api().workbench_compare($('compareA').value, $('compareB').value);
+    if (request !== comparisonRequest) return false;
+    const metrics = Object.entries(comparisonMetrics).filter(([key]) => result.columns.includes(`${key}_A`));
+    if (!result.rows.length || !metrics.length) {
+      $('comparisonStatus').textContent = 'These runs have no comparable driver metrics.';
+      return false;
+    }
+    const metric = $('comparisonMetric');
+    const previousMetric = metric.value;
+    metric.replaceChildren(...metrics.map(([key, settings]) => new Option(settings.label, key)));
+    if (metrics.some(([key]) => key === previousMetric)) metric.value = previousMetric;
+    activeComparison = result;
+    renderComparison(result);
+    $('comparisonResults').hidden = false;
+    $('comparisonStatus').textContent = `Compared ${plural(result.rows.length, 'driver')}.`;
+    return true;
+  } catch (error) {
+    if (request === comparisonRequest) $('comparisonStatus').textContent = error.message || String(error);
+    return false;
+  } finally {
+    if (request === comparisonRequest) $('compareRuns').disabled = false;
   }
-  if(runs.length<2)$('comparisonTable').innerHTML=`<div class="empty">${runs.length?'Only one saved run so far. Save a second run to compare.':'No saved runs yet. Run a simulation from Race setup first.'}</div>`;
+}
+
+async function loadComparisonHistory() {
+  const history = (await api().workbench_history()).history || [];
+  const runs = history.filter(run => ['monte_carlo', 'forecast'].includes(run.kind) &&
+    ['completed', 'existing'].includes(run.status));
+  const selectors = [$('compareA'), $('compareB')];
+  const previous = selectors.map(select => select.value);
+  selectors.forEach((select, index) => {
+    select.replaceChildren(...runs.map(run => new Option(
+      [run.label, run.created_at?.slice(0, 16)].filter(Boolean).join(' · '), run.id)));
+    select.value = runs.some(run => run.id === previous[index]) ? previous[index] : runs[index]?.id ?? runs[0]?.id ?? '';
+  });
+  if (!runs.length || selectors.some((select, index) => select.value !== previous[index])) resetComparison();
+
+  const preset = state.comparePreset;
+  const baseline = preset && runs.find(run => run.outputDir === preset.baseline);
+  const candidate = preset && runs.find(run => run.outputDir === preset.candidate);
+  if (baseline && candidate) {
+    state.comparePreset = null;
+    selectors[0].value = baseline.id;
+    selectors[1].value = candidate.id;
+    if (await compareSelectedRuns()) notify('Run A is the established model and Run B the candidate, both with the same seed.');
+  }
 }
 function applyPreferences(preferences) {
   $('autoReloadInput').checked=Boolean(preferences.auto_reload);updateAutoReload();
@@ -442,9 +500,10 @@ function initWorkbench() {
   $('forecastInput').addEventListener('change',updateCandidateRules);
   $('discordSetup').addEventListener('click',()=>window.location.href='centre.html');
   $('refreshComparisons').addEventListener('click',()=>safeAction(loadComparisonHistory));
-  $('compareRuns').addEventListener('click',()=>safeAction(async()=>{
-    if($('compareA').value===$('compareB').value){$('comparisonTable').innerHTML='<div class="empty">Run A and Run B are the same run. Pick two different runs.</div>';return;}
-    renderTable('comparisonTable',await api().workbench_compare($('compareA').value,$('compareB').value));
+  $('compareRuns').addEventListener('click', compareSelectedRuns);
+  ['compareA', 'compareB'].forEach(id => $(id).addEventListener('change', resetComparison));
+  ['comparisonMetric', 'comparisonOrder'].forEach(id => $(id).addEventListener('change', () => {
+    if (activeComparison) renderComparison(activeComparison);
   }));
   $('resultTop').addEventListener('change',()=>{renderProbabilityChart();renderFinishRange();});
   $('outputInput').addEventListener('change',()=>{state.activeOutputDir=null;safeAction(refreshOutputs);});

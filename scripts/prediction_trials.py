@@ -36,13 +36,14 @@ def main():
         print(json.dumps({'status': 'verified' if suite else 'disabled',
                           'suite_sha256': suite[2] if suite else None}))
         return
-    if args.renew_existing and (args.register or args.extended_models or args.history_packet or args.grid_candidate):
+    if args.renew_existing and (args.register or args.extended_models or args.history_packet):
         parser.error('--renew-existing retains the old protocol; do not combine it with registration/model options.')
     with workspace_lock(root):
         if args.register or args.renew_existing:
             if args.renew_existing:
                 config=renew_suite(root, root/args.ensemble_config,
-                                   inspected_reports=[root/path for path in args.inspected_reports])
+                                   inspected_reports=[root/path for path in args.inspected_reports],
+                                   grid_candidate_path=root/args.grid_candidate if args.grid_candidate else None)
             else:
                 config=register_suite(root,root/args.ensemble_config,
                                   inspected_reports=[root/path for path in args.inspected_reports],

@@ -1,9 +1,29 @@
 # Protected local forecast runtime
 
+As deployed on 21 November 2026, the scheduled working directory is
+`C:\code_project\f1-sim-runtimes\20261121-q-loss-r2`. Its Q-only
+`q_no_direct_or_long_run_v1` model was explicitly selected by the user from
+the retrospective audit; this does not represent passing fresh-data promotion
+gates. PRE/practice settings, hourly schedule and delivery options are retained.
+The matching four-arm successor suite starts with no scored race stages.
+Deployment, approval, hashes and the original task/config backups are under
+`outputs/model_rollout/20261121-q-loss-r2`. The previous
+`20261121-fia-r1` runtime remains sealed for rollback; restore its backed-up
+development suite pointer together with its scheduled task action. Frozen
+forecasts and receipts are never restored, edited or resent as part of rollback.
+
 Development remains in `C:\code_project\f1-sim`. Scheduled forecasts can run
 from a separately named source snapshot under `C:\code_project\f1-sim-runtimes`.
 This prevents ordinary checkout edits and merges from changing the scheduled
 model or invalidating its source-pinned shadow suite.
+
+For the 2027 restart, verify sign-in and 2027 timing schedule availability in the
+protected runtime using `scripts.forecast_runtime run` with the established
+environment file and `--check-only`. Then rehearse Bahrain's Sprint weekend
+with confirmed FP1 data. On 9 December 2026, the protected runtime verified and
+renewed F1 sign-in passed a historical timing request. The live eligibility
+check still found no 2027 race start in the available FastF1 schedule backends.
+The main scheduled task was disabled at the time.
 
 Each snapshot copies tracked code/resources and explicitly selected local
 control JSON files. It shares `data` and `outputs` with the original workspace
@@ -37,6 +57,11 @@ The script refuses an existing destination. It registers a successor of the
 four-arm suite using the same ensemble, grid mappings, seeds and budgets. The
 old suite/captures remain immutable; the new cohort starts at zero scored
 races. This does not promote a model or combine the cohorts' sample counts.
+Use `-AdditionalSourceFiles` to name required uncommitted Python modules
+individually. The preparer checks these paths against Git's non-ignored files.
+If a grid-influence source changed, rerun its offline benchmark and supply the
+new candidate with `-GridCandidate`. Include the benchmark report in
+`-InspectionReport`. Renewal requires the same grid mapping for every stage.
 The predecessor configuration is retained in `outputs/prediction_trials/config_backups`.
 An invalid independent form/risk suite remains blocked pending its own source
 benchmark; this preparation does not bypass that separate registration gate.

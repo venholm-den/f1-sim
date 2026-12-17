@@ -18,6 +18,11 @@ from src.app_services import beta, discord_reports
     (2025, 'Spanish Grand Prix', 'Barcelona', 'catalunya', 66),
     (2026, 'Barcelona Grand Prix', 'Barcelona', 'catalunya', 66),
     (2026, 'Miami Grand Prix', 'Miami Gardens', 'miami', 57),
+    (2027, 'Bahrain Grand Prix', 'Sakhir', 'bahrain', 54),
+    (2027, 'Monaco Grand Prix', 'Monte Carlo', 'monaco', 78),
+    (2027, 'Portuguese Grand Prix', 'Portimão', 'portimao', 63),
+    (2027, 'Turkish Grand Prix', 'Istanbul', 'istanbul', 55),
+    (2028, 'Bahrain Grand Prix', 'Sakhir', 'bahrain', 57),
 ])
 def test_season_identity_distance_and_physical_weather_location(year, event, location, circuit, laps):
     venue = resolve_venue(year, event, location=location)

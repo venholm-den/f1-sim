@@ -18,6 +18,10 @@ import pandas as pd
 
 from src.app_services.app_paths import bundled_root
 from src.app_services.historical_runs import SESSION_CODES, replay_config
+from src.data_sources.f1_timetable import SOURCE as OFFICIAL_TIMETABLE_SOURCE, forecast_schedule
+from src.fantasy_draws import FANTASY_DRAWS_FILE
+from src.fantasy_seed_checks import SEED_FILE
+from src.sprint import SPRINT_GRID_FILE
 from src.venues import venue_for_context
 
 APP_VERSION = '0.2.0-beta.2'
@@ -56,25 +60,34 @@ def select_next_race(schedule, year, now=None, session_ready=None):
             continue
         sessions = []
         evidence = {}
+        official_timetable = row.get('ScheduleSource') == OFFICIAL_TIMETABLE_SOURCE
+        sprint_weekend = any(SESSION_CODES.get(row.get(f'Session{i}')) == 'SQ' for i in range(1, 6))
         for index in range(1, 6):
             code = SESSION_CODES.get(row.get(f'Session{index}'))
             start = pd.to_datetime(row.get(f'Session{index}DateUtc'), utc=True, errors='coerce')
             if not code or code == 'R' or pd.isna(start) or start > cutoff:
                 continue
             ready = session_ready(str(row.EventName), code) if session_ready else None
-            if ready is True or (ready is None and start + pd.Timedelta(hours=3) <= cutoff):
+            if ready is True or (not official_timetable and ready is None and code != 'SQ'
+                                 and start + pd.Timedelta(hours=3) <= cutoff):
                 sessions.append((start, code))
                 evidence[code] = 'completed_session_data' if ready is True else 'schedule_fallback_3h'
         if race_start is not None and race_start > cutoff:
             sessions.sort()
             codes = [code for _, code in sessions]
             selected = 'Q' if 'Q' in codes else (codes[-1] if codes else 'PRE')
-            candidates.append({'year':int(year), 'event':str(row.EventName),
+            context = {'year':int(year), 'event':str(row.EventName),
                 'round':int(row.RoundNumber), 'session':selected, 'available_sessions':codes,
                 'race_start_utc':race_start.isoformat(), 'data_cutoff_utc':cutoff.isoformat(),
                 'session_evidence':evidence,
+                'sprint_weekend':sprint_weekend,
                 'venue': venue_for_context({'year': year, 'event': str(row.EventName)}, event_data=row),
-                'session_policy':'Completed status and usable lap/driver data; schedule plus 3h only when readiness cannot be checked.'})
+                'session_policy':'Completed status and usable lap/driver data; schedule plus 3h only when readiness cannot be checked.'}
+            if official_timetable:
+                context.update(timetable=row.dropna().to_dict(), schedule_source=OFFICIAL_TIMETABLE_SOURCE,
+                               schedule_url=row['ScheduleUrl'],
+                               session_policy='Published timetable for starts, confirmed FastF1 data for eligibility.')
+            candidates.append(context)
     return min(candidates, key=lambda item:item['race_start_utc']) if candidates else None
 
 
@@ -103,14 +116,32 @@ def next_race(root):
     enable_cache(str(cache))
     now = utc_now()
     for year in (now.year, now.year+1):
-        schedule = fastf1.get_event_schedule(year)
+        schedule = forecast_schedule(year)
         selected = select_next_race(schedule, year, now)
         if selected:
+            ready_sessions = {}
+
             def ready(event, code):
                 try:
-                    session = fastf1.get_session(year, event, code)
-                    session.load(laps=True, telemetry=False, weather=False, messages=False)
-                    return completed_session_data(session)
+                    if code == 'SQ':
+                        from src.sprint import load_sprint_qualifying_session
+                        if 'FP1' not in ready_sessions:
+                            return False
+                        session = load_sprint_qualifying_session(year, event)
+                    else:
+                        session = fastf1.get_session(year, event, code)
+                        session.load(laps=True, telemetry=False, weather=False, messages=False)
+                    if selected.get('timetable') and (session.event.get('RoundNumber') != selected['round']
+                                                      or session.event.get('EventName') != event):
+                        return False
+                    checked = completed_session_data(session)
+                    if code == 'FP1' and checked is True:
+                        ready_sessions[code] = session
+                    if code == 'SQ' and checked is True:
+                        from src.forecast_roster import session_roster
+                        from src.sprint import sprint_qualifying_grid
+                        sprint_qualifying_grid(session, session_roster(ready_sessions['FP1']), now)
+                    return checked
                 except Exception:
                     # Missing/offline data is not evidence that a session is live.
                     return None
@@ -129,10 +160,10 @@ def freeze_snapshot(folder, context, now=None, category='prospective'):
     frozen = folder/'frozen'
     frozen.mkdir(exist_ok=False)
     hashes = {}
-    for name in ('simulation_summary.csv', 'features.csv', 'forecast_config.json', 'driver_roster.csv',
+    for name in ('simulation_summary.csv', 'fantasy_constructor_summary.csv', 'features.csv', 'forecast_config.json', 'driver_roster.csv',
                  'race_weather.json', 'race_weather_raw.json', 'venue_context.json', 'baseline_race_features.csv',
                  'fantasy_market_prices.csv', 'fia_context.json', 'simulation_inputs.json',
-                 'tyre_inventory_estimated.csv', 'tyre_set_ledger_estimated.csv'):
+                 'tyre_inventory_estimated.csv', 'tyre_set_ledger_estimated.csv', SPRINT_GRID_FILE, FANTASY_DRAWS_FILE, SEED_FILE):
         if (folder/name).is_file():
             shutil.copy2(folder/name, frozen/name)
             hashes[name] = digest(frozen/name)
@@ -142,7 +173,8 @@ def freeze_snapshot(folder, context, now=None, category='prospective'):
     for name in ('simulate.py', 'model_config.py', 'performance.py', 'features.py', 'grid.py',
                  'long_run_pace.py', 'model.py', 'reliability.py', 'race_weather.py',
                  'venues.py', 'track.py', 'strategy_history.py', 'result_status.py',
-                 'forecast_roster.py', 'historical_calibration.py', 'fantasy.py', 'fantasy_market.py',
+                 'forecast_roster.py', 'historical_calibration.py', 'fantasy.py', 'fantasy_market.py', 'sprint.py',
+                 'fantasy_draws.py', 'fantasy_seed_checks.py', 'fantasy_stability.py',
                  'data_sources/fia_documents.py', 'data_sources/fia_extraction.py', 'data_sources/fia_asof.py'):
         path = bundled_root()/'src'/name
         if path.is_file():
@@ -154,9 +186,9 @@ def freeze_snapshot(folder, context, now=None, category='prospective'):
         'timestamp_authority':'local_clock_unattested',
         'limitations':['Experimental model; not a calibrated guarantee.',
                       'Local hashes are not a trusted submission timestamp.',
-                      'Session weather modifiers; no live weather forecast in beta.']}
+                      'Weather inputs follow the frozen forecast configuration.']}
     if 'race_weather.json' in hashes:
-        manifest['limitations'][-1] = 'Session weather modifiers; archived race forecast is informational and does not affect driver probabilities.'
+        manifest['limitations'][-1] = 'The separate race-window forecast is informational. See frozen inputs for model weather.'
     dump_new(frozen/'manifest.json', manifest)
     return manifest
 
@@ -165,16 +197,31 @@ def verified_snapshot(folder):
     frozen = Path(folder)/'frozen'
     manifest = json.loads((frozen/'manifest.json').read_text(encoding='utf-8'))
     required = {'simulation_summary.csv'}
-    allowed = required | {'features.csv','forecast_config.json','driver_roster.csv',
+    allowed = required | {'fantasy_constructor_summary.csv','features.csv','forecast_config.json','driver_roster.csv',
                           'race_weather.json','race_weather_raw.json','venue_context.json','baseline_race_features.csv',
                           'fantasy_market_prices.csv','fia_context.json','simulation_inputs.json',
-                          'tyre_inventory_estimated.csv','tyre_set_ledger_estimated.csv'}
+                          'tyre_inventory_estimated.csv','tyre_set_ledger_estimated.csv',SPRINT_GRID_FILE,FANTASY_DRAWS_FILE,SEED_FILE}
     if not required.issubset(manifest['files']) or not set(manifest['files']).issubset(allowed):
         raise ValueError('Invalid snapshot file list.')
     for name, checksum in manifest['files'].items():
         if not (frozen/name).is_file() or digest(frozen/name) != checksum:
             raise ValueError('Frozen snapshot changed. It cannot be scored or shared.')
     return manifest
+
+
+def forecast_config(selection, output_dir, n_sims, seed, difficulty):
+    """Resolve the same history and weather settings as a normal source run."""
+    from src.app_services.config_service import load_json_config
+
+    config = load_json_config()
+    config['run'].update(**selection, n_sims=n_sims, random_seed=seed,
+                         default_overtaking_difficulty=difficulty)
+    config['outputs'].update(output_dir=str(output_dir), post_to_discord=False,
+                             save_prediction_snapshot=False, save_raw_results=False,
+                             save_report_images=True)
+    config['ignore_environment_overrides'] = True
+    config['model']['use_historical_model_calibration'] = False
+    return config
 
 
 def run_forecast(folder, job, context=None):
@@ -187,11 +234,26 @@ def run_forecast(folder, job, context=None):
     source = folder/'source'
     source.mkdir()
     selection = {key:context[key] for key in ('year','event','session')}
-    config = replay_config(selection, source, job['n_sims'], job['seed'], job['overtaking_difficulty'])
+    sprint_grid_stage = (context['session'] if context.get('sprint_weekend')
+                         and context['session'] in {'FP1', 'SQ'} else None)
+    if sprint_grid_stage:
+        selection['session'] = 'FP1'
+    config = forecast_config(selection, source, job['n_sims'], job['seed'], job['overtaking_difficulty'])
+    from src.performance import configured_race_time_model
+    config['model']['q_race_time_model'] = configured_race_time_model(Path.cwd(),selection['session'])
     config['ignore_environment_overrides'] = True
     config['run']['weekend_sessions'] = context['available_sessions']
     config['run']['feature_cutoff_utc'] = context['data_cutoff_utc']
+    if context['session'] == 'PRE' and context.get('timetable'):
+        config['run']['pre_fp1_timetable'] = context['timetable']
+    if sprint_grid_stage:
+        from src.fantasy_market import sprint_fantasy_lock
+        lock = sprint_fantasy_lock(Path.cwd(), context)
+        config['run'].update(weekend_sessions=['FP1'], sprint_grid_session=sprint_grid_stage,
+                             sprint_fantasy_lock_utc=lock.isoformat() if lock else None)
+        config['model']['sprint_model'] = 'sprint_v1'
     config['outputs']['save_prediction_snapshot'] = False
+    config['outputs']['save_fantasy_draws'] = context['session'] in {'FP1', 'FP2', 'FP3', 'SQ'}
     # Automated Discord runs generate the existing report bundle, but posting
     # happens only after the frozen snapshot has been created successfully.
     config['outputs']['save_report_images'] = True
@@ -218,10 +280,16 @@ def run_forecast(folder, job, context=None):
         raise ValueError('Pipeline venue provenance is missing; forecast cannot be frozen.')
     context['venue'] = json.loads((source/'venue_context.json').read_text(encoding='utf-8'))
     shutil.copy2(source/'venue_context.json', folder/'venue_context.json')
+    if sprint_grid_stage:
+        shutil.copy2(source/SPRINT_GRID_FILE, folder/SPRINT_GRID_FILE)
     dump_new(folder/'forecast_context.json', context)
     shutil.copy2(source/'driver_model_features.csv', folder/'features.csv')
     if (source/'simulation_inputs.json').is_file():
         shutil.copy2(source/'simulation_inputs.json', folder/'simulation_inputs.json')
+    if config['outputs']['save_fantasy_draws']:
+        shutil.copy2(source/FANTASY_DRAWS_FILE, folder/FANTASY_DRAWS_FILE)
+        if (source/SEED_FILE).is_file():
+            shutil.copy2(source/SEED_FILE, folder/SEED_FILE)
     if (source/'fia_context.json').is_file():
         shutil.copy2(source/'fia_context.json', folder/'fia_context.json')
     if (source/'fantasy_market_prices.csv').is_file():
@@ -238,10 +306,12 @@ def run_forecast(folder, job, context=None):
     # them so frozen probabilities, fantasy metrics and charts cannot diverge.
     for name in ('simulation_summary.csv', 'position_matrix.csv', 'driver_roster.csv'):
         shutil.copy2(source/name, folder/name)
+    constructor_summary = source/'fantasy_constructor_summary.csv'
+    if constructor_summary.is_file():
+        shutil.copy2(constructor_summary, folder/constructor_summary.name)
     if (source/'sampled_races.csv').is_file():
         shutil.copy2(source/'sampled_races.csv', folder/'sampled_races.csv')
-    # Informational race forecast for new runs only. Driver rankings remain on
-    # the established session-weather model until the candidate passes validation.
+    # This separate race-window capture remains informational.
     from src.race_weather import collect_race_weather
     from src.track import load_track_profile
     try:
