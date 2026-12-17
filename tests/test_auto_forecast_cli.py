@@ -133,6 +133,33 @@ def test_fia_failure_does_not_prevent_forecast(monkeypatch,tmp_path,capsys):
     assert '"fia_collection"' in capsys.readouterr().out
 
 
+@pytest.mark.parametrize('recovers',[True,False])
+def test_roster_blocked_collection_requests_retry_during_forecast(monkeypatch,tmp_path,recovers):
+    import json
+    from src.data_sources import fia_sync
+    from src import fantasy_market
+    calls=[]
+    monkeypatch.setattr(sys,'argv',['auto_forecast'])
+    monkeypatch.setattr(auto_forecast,'project_root',lambda:tmp_path)
+    monkeypatch.setattr(auto_forecast,'load_dotenv',lambda p:None)
+    def refresh(root):
+        calls.append('fia_initial')
+        return {'status':'partial','year':2026,'waiting_for_roster':1,'requires_review':True}
+    def forecast(*a,**kwargs):
+        calls.append('forecast')
+        assert kwargs['retry_fia_roster']
+        retry={'status':'completed' if recovers else 'partial','year':2026,
+               'waiting_for_roster':0 if recovers else 1,'requires_review':not recovers}
+        return {'status':'already_completed','fia_roster_retry':retry}
+    monkeypatch.setattr(fia_sync,'refresh',refresh)
+    monkeypatch.setattr(fantasy_market,'collect',lambda root:{'status':'disabled'})
+    monkeypatch.setattr(auto_forecast,'run_automated_forecast',forecast)
+    assert auto_forecast.main()==0
+    assert calls==['fia_initial','forecast']
+    health=json.loads((tmp_path/'outputs/automation/last_health.json').read_text())
+    assert health['status']==('ok' if recovers else 'warning')
+
+
 @pytest.mark.parametrize('result, expected', [
     ({'post_race':[{'status':'failed'}]}, 1),
     ({'deliveries':[{'ok':False,'delivery_state':'uncertain'}]}, 1),

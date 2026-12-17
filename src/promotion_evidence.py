@@ -95,6 +95,10 @@ def paired_races(seed_rows: pd.DataFrame, candidate: str, baseline: str,
 def seed_noise(seed_rows: pd.DataFrame, arm: str, metric: str, race_keys=('round',)) -> float:
     """Standard error of an arm's race-averaged metric that comes from simulation seeds alone."""
     keys = [k for k in race_keys if k in seed_rows]
+    if 'seed' not in seed_rows:
+        return 0.0
+    if 'seed' not in seed_rows:
+        return 0.0
     rows = seed_rows[seed_rows.arm.eq(arm) & seed_rows.seed.notna()]
     if rows.empty or metric not in rows:
         return 0.0
@@ -167,12 +171,32 @@ def betting_e_value(deltas, bound: float, alpha: float = 0.05,
             'clip_bound': float(bound), 'alpha': alpha}
 
 
+def _evidence_issues(seed_rows, candidate, baseline, race_keys, metrics):
+    rows = seed_rows[seed_rows.arm.isin([candidate, baseline])]
+    reasons = []
+    for name in metrics:
+        if (name not in rows or not pd.api.types.is_numeric_dtype(rows[name])
+                or rows[name].isna().any() or not np.isfinite(rows[name]).all()):
+            reasons.append(f'Complete finite {name} values required for both arms.')
+    for name in ('stage', 'session', 'suite', 'cohort'):
+        if name in rows and (rows[name].isna().any() or rows[name].nunique() != 1):
+            reasons.append(f'Cannot pool different or missing {name} values.')
+    keys = [key for key in race_keys if key in rows] + ['seed']
+    if 'seed' not in rows or rows[keys].isna().any().any() or rows.duplicated([*keys, 'arm']).any():
+        reasons.append('Unique, explicit race and seed identities required.')
+    elif not rows.groupby(keys).arm.nunique().eq(2).all():
+        reasons.append('Both arms must use identical race and seed pairs.')
+    if 'year' in rows and 'year' not in keys and rows.year.nunique() > 1:
+        reasons.append('Multi-season evidence requires year in the race key.')
+    return reasons
+
+
 def correctness_decision(seed_rows: pd.DataFrame, candidate: str, baseline: str,
                          race_keys=('round',)) -> dict:
     """Pass when no metric is worse than simulation noise allows, on enough replays."""
     gate = CORRECTNESS_GATE
     pair = paired_races(seed_rows, candidate, baseline, race_keys)
-    reasons, checks = [], {}
+    reasons, checks = _evidence_issues(seed_rows, candidate, baseline, race_keys, gate['metrics']), {}
     if len(pair) < gate['min_races']:
         reasons.append(f"Only {len(pair)} paired races; at least {gate['min_races']} are required.")
     for metric in gate['metrics']:
@@ -205,7 +229,22 @@ def accuracy_decision(seed_rows: pd.DataFrame, candidate: str, baseline: str,
     """The fresh-race gate, with power and the sequential tests alongside."""
     gate = ACCURACY_GATE
     pair = paired_races(seed_rows, candidate, baseline, race_keys)
-    reasons = []
+    required = [*gate['no_regression'], *gate['noise_tolerant_no_regression']]
+    required.extend(m for m in gate['primary_metrics'] if m in seed_rows)
+    reasons = _evidence_issues(seed_rows, candidate, baseline, race_keys, required)
+    reviewed = seed_rows[seed_rows.arm.isin([candidate, baseline])]
+    if 'fresh_validation' not in reviewed or not reviewed.fresh_validation.fillna(False).eq(True).all():
+        reasons.append('Explicit fresh validation evidence required.')
+    stage = next((name for name in ('stage','session') if name in reviewed), None)
+    if stage is None or not any(name in reviewed for name in ('suite','cohort')):
+        reasons.append('Stage and cohort identity required.')
+    elif reviewed[stage].eq('Q').any():
+        if ('verified_q_order' not in reviewed or not reviewed.verified_q_order.fillna(False).eq(True).all()
+                or 'qualifying_mae_baseline' not in pair or 'finish_mae_candidate' not in pair
+                or 'qualifying_mae' not in reviewed or not pd.api.types.is_numeric_dtype(reviewed.qualifying_mae)
+                or not np.isfinite(reviewed.qualifying_mae).all()
+                or pair.finish_mae_candidate.mean() >= pair.qualifying_mae_baseline.mean()):
+            reasons.append('Q requires a verified qualifying comparator and better finish MAE.')
     if len(pair) < gate['min_races']:
         reasons.append(f"Only {len(pair)} paired races; at least {gate['min_races']} are required.")
     primary = next((m for m in gate['primary_metrics'] if m + '_delta' in pair), None)

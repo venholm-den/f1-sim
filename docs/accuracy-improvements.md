@@ -1,5 +1,21 @@
 # Accuracy improvements and validation
 
+On 21 November 2026 the user explicitly authorised replacing the live Q model
+with the strongest probabilistic simulator in the retrospective tyre-penalty
+audit. The named `q_no_direct_or_long_run_v1` profile disables the direct
+tyre-degradation and derived long-run time-loss terms. Strategy and degradation
+noise remain. PRE and practice forecasts retain the established model.
+
+Across the 37 later 2025–26 races, finish MAE fell from 3.7512 to 3.4404 and
+threshold RPS from 0.10127 to 0.09103. This arm slightly beat single-degradation
+weight 2 on both metrics. Selection used already inspected results: there are
+zero fresh validation races, and qualifying order still has lower MAE (3.2951).
+This is a recorded user-approved retrospective rollout, not a claim that the
+usual promotion gates passed. Evidence and approval are retained under
+`outputs/prediction_audit/20261121-tyre-penalties` and
+`outputs/model_rollout/20261121-q-loss-r2`. Frozen forecasts and previous cohorts
+remain unchanged; a successor prospective cohort starts at zero.
+
 [Retirement calibration review, 26 October](retirement-calibration-review.md)
 audits status/classification disagreements and compares established, all-cause
 and season-based retirement models separately for PRE/FP2/Q. It also repeats

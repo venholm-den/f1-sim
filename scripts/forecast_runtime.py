@@ -91,11 +91,11 @@ def verify(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('seal', 'verify', 'run'))
-    parser.add_argument('--workspace', type=Path, help='Original data/output workspace, for seal only.')
+    parser.add_argument('mode', choices=('seal', 'verify', 'run', 'prelock', 'fp3', 'practice-grid', 'boxbox'))
+    parser.add_argument('--workspace', type=Path, help='Original workspace for seal or local team workspace for a Fantasy task.')
     args, forwarded = parser.parse_known_args()
-    if forwarded and args.mode != 'run':
-        parser.error('Automation arguments are accepted only by run.')
+    if forwarded and args.mode in ('seal', 'verify'):
+        parser.error('Seal and verify accept no forwarded task arguments.')
     root = Path(__file__).resolve().parents[1]
     try:
         if args.mode == 'seal':
@@ -108,15 +108,25 @@ def main():
             suite = read_suite(root)
             if suite is None or suite[2] != manifest['suite_sha256']:
                 raise ValueError('Forecast runtime shadow suite changed.')
-        if args.mode != 'run':
+        if args.mode in ('seal', 'verify'):
             print(json.dumps({'status': 'verified', 'files': len(manifest['files']),
                               'suite_sha256': manifest['suite_sha256']}))
             return 0
     except (OSError, ValueError, KeyError, PackageNotFoundError) as exc:
         print(json.dumps({'status': 'runtime_verification_failed', 'error': str(exc)}))
         return 1
-    sys.argv = ['scripts.auto_forecast', *forwarded]
-    runpy.run_module('scripts.auto_forecast', run_name='__main__')
+    commands = {'run': 'auto_forecast', 'prelock': 'fantasy_prelock', 'fp3': 'fp3_fantasy_shadow',
+                'practice-grid': 'practice_grid_trial', 'boxbox': 'prelock_fantasy_backtest'}
+    module = 'scripts.' + commands[args.mode]
+    if args.mode != 'run':
+        if Path.cwd().resolve() != root:
+            parser.error('Launch from the sealed runtime directory.')
+        # argparse consumes --workspace here. Forward only to these CLIs.
+        if args.mode == 'prelock' and '--market-workspace' not in forwarded:
+            forwarded = ['--market-workspace', str(root), *forwarded]
+        forwarded = ['--workspace', str(args.workspace or root), *forwarded]
+    sys.argv = [module, *forwarded]
+    runpy.run_module(module, run_name='__main__')
     return 0
 
 

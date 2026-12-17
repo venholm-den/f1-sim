@@ -2,6 +2,7 @@ from __future__ import annotations
 
 
 MODEL_VERSION = "phase_1_performance_profile"
+Q_RACE_TIME_MODEL = 'q_no_direct_or_long_run_v1'
 
 
 # Session influence controls how much current weekend data affects the model.
@@ -149,6 +150,7 @@ FANTASY_SCORING = {
     "overtake_points": 1.0,
     "fastest_lap_bonus": 10.0,
     "sprint_fastest_lap_bonus": 5.0,
+    "sprint_position_change_min": -10.0,
     "dotd_bonus": 10.0,
     "dnf_penalty": -20.0,
     "sprint_dnf_penalty": -10.0,
@@ -183,12 +185,12 @@ FANTASY_SCORING = {
 
 # Rules that changed between seasons, as found in the archive.
 FANTASY_SEASON_OVERRIDES = {
-    2025: {"sprint_dnf_penalty": -20.0, "sprint_disqualified_penalty": -20.0,
+    2025: {"sprint_position_change_min": None, "sprint_dnf_penalty": -20.0, "sprint_disqualified_penalty": -20.0,
            "constructor": {"q2_cutoff": 15}},
-    2024: {"sprint_dnf_penalty": -20.0, "sprint_disqualified_penalty": -20.0,
+    2024: {"sprint_position_change_min": None, "sprint_dnf_penalty": -20.0, "sprint_disqualified_penalty": -20.0,
            "quali_disqualified_penalty": -15.0, "race_disqualified_penalty": -25.0,
            "constructor": {"q2_cutoff": 15}},
-    2023: {"sprint_dnf_penalty": -20.0, "sprint_disqualified_penalty": -20.0,
+    2023: {"sprint_position_change_min": None, "sprint_dnf_penalty": -20.0, "sprint_disqualified_penalty": -20.0,
            "quali_disqualified_penalty": -15.0, "race_disqualified_penalty": -25.0,
            "constructor": {"q2_cutoff": 15}},
 }

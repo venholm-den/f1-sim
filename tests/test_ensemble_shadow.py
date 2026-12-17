@@ -22,6 +22,7 @@ def shadow_workspace(tmp_path):
     p = ranking_forecast(np.arange(12),np.full(12,.1),n_sims=300)
     frame = pd.DataFrame(p,columns=FORECAST_COLUMNS)
     frame['Driver'],frame['dnf_chance'] = drivers,.1
+    frame['q_rank'] = range(1,13)
     frame['grid_position'],frame['grid_source'] = range(1,13),'actual_session_results'
     context = {'year':2026,'round':8,'event':'Test GP','session':'Q',
         'race_start_utc':'2026-06-09T12:00:00Z','data_cutoff_utc':'2026-06-08T11:00:00Z'}

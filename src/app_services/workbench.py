@@ -25,7 +25,7 @@ def data_preview(config: dict, key: str, page: int = 1) -> dict:
     status = next(item for item in statuses if item.key == key)
     page = max(1, min(int(page), max(1, (status.row_count + 9) // 10)))
     frame = pd.DataFrame()
-    if status.exists and status.status == 'valid':
+    if status.exists and status.status in {'valid','warning'}:
         if key == 'fia_document_index':
             from src.data_sources.fia_extraction import published_utc
             frame = pd.read_csv(status.path)

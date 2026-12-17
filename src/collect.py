@@ -152,7 +152,7 @@ def load_session(year: int, event: str | int, session_type: str):
     return session, metadata
 
 
-def load_pre_fp1_session(year: int, event: str | int = "latest"):
+def load_pre_fp1_session(year: int, event: str | int = "latest", *, timetable=None):
     """
     Creates event context for a pre-FP1 simulation without loading target laps.
 
@@ -160,7 +160,12 @@ def load_pre_fp1_session(year: int, event: str | int = "latest"):
     forecast weather, FIA context, and fantasy prices before weekend running exists.
     """
     enable_fastf1_cache()
-    schedule = _normalise_schedule(year)
+    if timetable is None:
+        schedule = _normalise_schedule(year)
+    else:
+        schedule = pd.DataFrame([timetable])
+        schedule['EventDateParsed'] = pd.to_datetime(
+            schedule['EventDate'], utc=True, errors='raise').dt.tz_convert(None)
     row = _select_event_row(schedule, event, year)
 
     event_name = str(row["EventName"])

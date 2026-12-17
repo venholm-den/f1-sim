@@ -18,7 +18,7 @@ def rows(candidate_shift, races=8, seeds=(1, 2, 3), noise=0.001):
                         **{k: v + rng.normal(0, noise) for k, v in base.items()}})
             out.append({'round': round_, 'seed': seed, 'arm': 'cand',
                         **{k: v + candidate_shift.get(k, 0) + rng.normal(0, noise) for k, v in base.items()}})
-    return pd.DataFrame(out)
+    return pd.DataFrame(out).assign(stage='FP2', cohort='test', fresh_validation=True, dnf_brier=.1)
 
 
 def test_lanes():
@@ -86,3 +86,13 @@ def test_e_value_grows_with_consistent_gains_and_not_under_the_null():
     assert betting_e_value([0.5] * 10, bound=1.0)['e_value'] < 1
     with pytest.raises(ValueError):
         betting_e_value([0.1], bound=0)
+
+
+def test_evidence_gate_rejects_incomplete_mixed_or_unverified_rows():
+    good = rows({'rps': -.01}, noise=0)
+    for bad in (good.drop(columns='seed'), good.drop(columns='dnf_brier'), good.iloc[1:], good.assign(stage='Q'),
+                good.assign(fresh_validation=False), good.assign(dnf_brier=np.nan),
+                good.assign(stage=np.where(good.seed.eq(1), 'Q', 'FP2'))):
+        assert not accuracy_decision(bad, 'cand', 'live')['passed']
+    q = good.assign(stage='Q', qualifying_mae=5., verified_q_order=True)
+    assert accuracy_decision(q, 'cand', 'live')['passed']

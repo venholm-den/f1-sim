@@ -103,7 +103,11 @@ def _race_reason(row: pd.Series) -> str:
     if not parts:
         return summary
 
-    return f"{summary} Main inputs: {', '.join(parts)}."
+    explanation = f"{summary} Main inputs: {', '.join(parts)}."
+    from src.model_config import Q_RACE_TIME_MODEL
+    if row.get('race_time_model') == Q_RACE_TIME_MODEL:
+        explanation += ' Direct tyre-wear and derived long-run time losses disabled; strategy and degradation noise retained.'
+    return explanation
 
 
 def build_prediction_reasoning(
@@ -139,6 +143,7 @@ def build_prediction_reasoning(
                     "quali_weight_used",
                     "race_weight_used",
                     "strategy_weight_used",
+                    "race_time_model",
                 ]
                 if col in features.columns and col not in existing
             ],
@@ -183,6 +188,9 @@ def build_prediction_reasoning(
         * _sim_param("tyre_deg_multiplier", 7.00)
         * degradation_factor
     )
+    from src.model_config import Q_RACE_TIME_MODEL
+    active_q_profile = output.get('race_time_model', pd.Series('legacy', index=output.index)).eq(Q_RACE_TIME_MODEL)
+    output.loc[active_q_profile, ['long_run_loss_seconds', 'tyre_deg_loss_seconds']] = 0.0
     output["grid_loss_seconds"] = (
         (grid - 1)
         * float(overtaking_difficulty)

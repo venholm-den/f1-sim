@@ -24,6 +24,7 @@
   },
   "model": {
     "model_version": "phase_1_performance_profile",
+    "q_race_time_model": "q_no_direct_or_long_run_v1",
     "use_fastf1_weather": true,
     "use_weather_forecast": true,
     "use_race_control_context": true,

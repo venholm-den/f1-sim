@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from typing import Any
+import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -12,7 +14,32 @@ from src.model_config import (
     MODEL_VERSION,
     RACE_LAPS_BY_EVENT_KEYWORD,
     SESSION_WEIGHTS,
+    Q_RACE_TIME_MODEL,
 )
+
+
+def configured_race_time_model(root: Path, session: str) -> str:
+    """The workspace's explicit Q setting; old configs retain legacy behaviour."""
+    if str(session).upper() != 'Q':
+        return 'legacy'
+    path = Path(root) / 'config/default_run_config.json'
+    if not path.is_file():
+        return 'legacy'
+    profile = json.loads(path.read_text(encoding='utf-8')).get('model', {}).get('q_race_time_model', 'legacy')
+    if profile not in {'legacy', Q_RACE_TIME_MODEL}:
+        raise ValueError('Unknown q_race_time_model.')
+    return profile
+
+
+def saved_race_time_model(folder: Path) -> str:
+    path = Path(folder) / 'frozen/features.csv'
+    frame = pd.read_csv(path) if path.is_file() else pd.DataFrame()
+    if 'race_time_model' not in frame or frame.empty:
+        return 'legacy'
+    profiles = frame.race_time_model.fillna('legacy').unique()
+    if len(profiles) != 1 or profiles[0] not in {'legacy', Q_RACE_TIME_MODEL}:
+        raise ValueError('Saved race-time model is ambiguous or unsupported.')
+    return str(profiles[0])
 
 
 def _to_numeric_series(
@@ -95,6 +122,7 @@ def add_performance_profile(
     current_session_type: str | None = None,
     metadata: dict | None = None,
     pace_blend: str = 'legacy',
+    q_race_time_model: str = 'legacy',
 ) -> pd.DataFrame:
     """
     Adds the central performance profile used by the simulation engine.
@@ -106,6 +134,8 @@ def add_performance_profile(
 
     if pace_blend not in {'legacy', 'single_pace_blend_v1'}:
         raise ValueError('Unknown pace blend.')
+    if q_race_time_model not in {'legacy', Q_RACE_TIME_MODEL}:
+        raise ValueError('Unknown q_race_time_model.')
     if model_features.empty:
         return model_features.copy()
 
@@ -280,4 +310,5 @@ def add_performance_profile(
         from src.accuracy_candidates import single_pace_blend
         output = single_pace_blend(output, str(current_session_type or 'PRE'))
 
+    output['race_time_model'] = q_race_time_model if str(current_session_type).upper() == 'Q' else 'legacy'
     return output

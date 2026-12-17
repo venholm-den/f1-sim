@@ -24,7 +24,7 @@ from src.inspection_ledger import discover_reports, race_keys
 
 CONFIG = 'config/prediction_trials.json'
 ROOT = 'outputs/prediction_trials'
-SOURCES = ('simulate.py','model_config.py','accuracy_candidates.py','stage_ensemble.py',
+SOURCES = ('grid.py','simulate.py','model_config.py','accuracy_candidates.py','stage_ensemble.py',
            'grid_influence.py','circuit_calibration.py','venues.py','track.py',
            'stage_ensemble_benchmark.py','features.py','long_run_pace.py',
            'performance.py','model.py','run_config.py','reliability.py','retirement_risk.py',
@@ -44,7 +44,7 @@ METRICS = ('finish_mae','win_brier','podium_brier','top10_brier','dnf_brier','lo
 THRESHOLD_BRIERS = ('win_brier','podium_brier','top10_brier')
 NO_REGRESSION = ('win_brier','podium_brier','top10_brier','dnf_brier')
 POLICY = ('At least six fresh races per stage, 5% lower paired threshold RPS, no Brier regression, finish MAE not '
-          'clearly worse (race-bootstrap 95% interval above zero), Q beats qualifying. Explicit review required.')
+          'clearly worse (race-bootstrap 95% interval above zero), Q beats verified qualifying. Stage blend requires six active form races. Explicit review required.')
 
 
 def sources(root):
@@ -98,6 +98,7 @@ def register_suite(root, ensemble_config, *, now=None, inspected_reports=(), ext
         'inspected_races':[list(key) for key in sorted(inspected)],
         'assumptions':{'seeds':[42,123,777],'simulations_per_seed':5000,'q_grid_multiplier':3.3,
             'practice_component':'FP2 only; FP1/FP3 collected without silently substituting',
+            'form_history':'official_asof_v1',
             'stage_weights':'Existing fitted weights, no online retraining',
             'cohort':'First complete prospective trial per race and stage for this suite'},
         'promotion_gate':{'fresh_races_per_stage':6,'primary_metric':'threshold_rps','minimum_primary_improvement':.05,
@@ -168,7 +169,7 @@ def read_suite(root):
     return _read_suite(root)
 
 
-def renew_suite(root, ensemble_config, *, now=None, inspected_reports=()):
+def renew_suite(root, ensemble_config, *, now=None, inspected_reports=(), grid_candidate_path=None):
     """New cohort after source drift; retain and verify all predecessor evidence.
 
     The old suite is read with its original hashes, never re-pinned in place.
@@ -193,6 +194,13 @@ def renew_suite(root, ensemble_config, *, now=None, inspected_reports=()):
         expected.append('grid_influence')
     if suite['variants'] != expected:
         raise ValueError('Unsupported predecessor arms; explicit new protocol required.')
+    if grid_candidate_path is not None:
+        if grid_path is None:
+            raise ValueError('Renewal cannot add a grid-influence arm.')
+        candidate = json.loads(Path(grid_candidate_path).read_text(encoding='utf-8'))
+        if candidate.get('selected_on_development') != suite['grid_protocol']['selected_on_development']:
+            raise ValueError('Renewal must retain the predecessor grid mappings.')
+        grid_path = grid_candidate_path
     return register_suite(root, ensemble_config, now=now,
         inspected_reports=[path, *inspected_reports], extended_models=extended,
         history_path=path.parent/'candidate_history.json.gz' if 'candidate_history.json.gz' in suite['files'] else None,
@@ -202,7 +210,7 @@ def renew_suite(root, ensemble_config, *, now=None, inspected_reports=()):
 
 
 def verify_files(folder, manifest):
-    allowed = {v+'.csv' for v in VARIANTS}|{'features.csv','simulation_inputs.json','practice_features.csv','grid_influence_inputs.json'}
+    allowed = {v+'.csv' for v in VARIANTS}|{'form_history.json','features.csv','simulation_inputs.json','practice_features.csv','grid_influence_inputs.json'}
     allowed |= {v+'_features.csv' for v in (CONTROL,*CANDIDATES)} | {v+'_inputs.json' for v in (CONTROL,*CANDIDATES)}
     for name,sha in manifest['files'].items():
         if name not in allowed or digest(folder/name)!=sha:
@@ -219,6 +227,15 @@ def verify_capture(folder, manifest):
     for name,sha in suite['files'].items():
         if name not in {'ensemble.json','results.csv','historical_practice.csv','candidate_history.json.gz','grid_candidate.json'} or digest(suite_path.parent/name)!=sha:
             raise ValueError('Registered trial evidence changed.')
+    if suite['assumptions'].get('form_history') == 'official_asof_v1':
+        if 'form_history.json' not in manifest['files']:
+            raise ValueError('Missing recent-form evidence.')
+        packet = json.loads((folder/'form_history.json').read_text(encoding='utf-8'))
+        c = manifest['context']
+        if (utc(packet['cutoff']) != utc(c['data_cutoff_utc'])
+                or any(utc(job['available_at']) > utc(packet['cutoff']) for job in packet['jobs'])
+                or any(row['Year'] != c['year'] or row['Round'] >= c['round'] for row in packet['rows'])):
+            raise ValueError('Invalid recent-form evidence cutoff.')
     practice=json.loads(practice_path.read_text(encoding='utf-8'))
     for name,sha in practice['files'].items():
         if name not in {'practice_features.csv','laps.csv','collection.json'} or digest(practice_path.parent/name)!=sha:
@@ -274,6 +291,95 @@ def simulation_inputs(root, forecast, original):
             or not np.allclose(replay[columns],original_frame[columns],atol=1e-10,rtol=0)):
         raise ValueError('Simulation inputs do not reproduce the frozen forecast.')
     return features,inputs,provenance
+
+
+def _qualifying_order(features):
+    """Recover classification independently of Sunday's grid, including legacy packets."""
+    frame = features.set_index('Driver')
+    if frame.index.has_duplicates or frame.index.hasnans:
+        return None
+    candidates = ['q_rank']
+    if 'qualifying_source' in frame and frame.qualifying_source.eq('actual_session_results').all():
+        candidates.append('actual_grid_position')
+    verified = []
+    for name in candidates:
+        if name in frame:
+            order = pd.to_numeric(frame[name], errors='coerce')
+            if sorted(order.dropna()) == list(range(1, len(frame)+1)):
+                verified.append(order.astype(int))
+    if not verified or any(not order.equals(verified[0]) for order in verified):
+        return None
+    return verified[0]
+
+
+def _apply_qualifying(frame, features):
+    order = _qualifying_order(features)
+    if order is None or set(order.index) != set(frame.Driver):
+        frame['grid_source'] = 'unverified_qualifying'
+        return
+    frame['grid_position'] = frame.Driver.map(order)
+    frame['grid_source'] = 'actual_session_results'
+
+
+def _form_snapshot(root, context, archive):
+    """Freeze only prior same-season results available at the forecast feature cutoff."""
+    year, target = int(context['year']), int(context['round'])
+    cutoff = utc(context['data_cutoff_utc'])
+    columns = ['Year', 'Round', 'DriverCode', 'Position']
+    prior = archive.loc[archive.Year.eq(year) & archive.Round.lt(target), columns]
+    additions, records, skipped = {}, {}, []
+    for path in sorted((Path(root)/'outputs/app_runs').glob('*/job.json')):
+        folder = path.parent
+        try:
+            job = json.loads(path.read_text(encoding='utf-8'))
+            if job.get('kind') != 'score' or job.get('status') != 'completed':
+                continue
+            finished = utc(job['finished_at'])
+            if finished > cutoff or job['race_key'][0] != year:
+                continue
+            source = Path(job['forecast_folder'])
+            original = verified_snapshot(source)
+            c = original['context']
+            number = int(c['round'])
+            if c['year'] != year or not 1 <= number < target or number in prior.Round.values:
+                continue
+            if job['race_key'] != [year, c['event']] or c['event'] == context['event']:
+                raise ValueError('Race identity conflict')
+            score_path, results_path = folder/'score.json', folder/'actual_results.csv'
+            score = json.loads(score_path.read_text(encoding='utf-8'))
+            if (original['category'] != 'prospective'
+                    or not utc(c['race_start_utc']) + timedelta(hours=8) <= utc(score['evaluated_at_utc']) <= finished
+                    or score['snapshot_sha256'] != digest(source/'frozen/manifest.json')):
+                raise ValueError('Scoring provenance conflict')
+            files = [path, score_path, results_path]
+            results_hash = digest(results_path)
+            actual = pd.read_csv(results_path)
+            if (actual.empty or actual.Driver.isna().any() or actual.Driver.duplicated().any()
+                    or len(actual) != score['drivers']
+                    or set(actual.Driver) != set(pd.read_csv(source/'frozen/simulation_summary.csv').Driver)
+                    or sorted(actual.actual_position) != list(range(1, len(actual)+1))
+                    or digest(results_path) != results_hash):
+                raise ValueError('Incomplete or unstable classification')
+            evidence = _classification_evidence(folder, c, actual, score)
+            if evidence:
+                files.append(folder/'classification_evidence.json')
+            available = max(finished, *(pd.Timestamp(p.stat().st_mtime, unit='s', tz='UTC') for p in files))
+            if available > cutoff:
+                continue
+            if number in records and utc(records[number]['available_at']) >= available:
+                continue
+            additions[number] = pd.DataFrame(dict(Year=year, Round=number, DriverCode=actual.Driver,
+                                                  Position=actual.actual_position))
+            records[number] = dict(round=number, event=c['event'], job=folder.name,
+                available_at=available.isoformat(), actual_sha256=results_hash, score_sha256=digest(score_path),
+                source_sha256=score['snapshot_sha256'], classification_sha256=evidence)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+            skipped.append({'job': folder.name, 'error': type(exc).__name__})
+    rows = pd.concat([prior, *additions.values()], ignore_index=True) if additions else prior
+    rounds = sorted(rows.Round.unique())[-5:]
+    rows = rows[rows.Round.isin(rounds)].sort_values(['Round','DriverCode'])
+    return rows, dict(cutoff=cutoff.isoformat(), jobs=[records[r] for r in rounds if r in records],
+                      skipped=skipped, rows=rows.to_dict('records'))
 
 
 def capture_trial(root, forecast_folder, *, now=None, loader=None):
@@ -343,15 +449,14 @@ def capture_trial(root, forecast_folder, *, now=None, loader=None):
     matched[[*FORECAST_COLUMNS,'dnf_chance']] = tables['simulation'][[*FORECAST_COLUMNS,'dnf_chance']].to_numpy()
     # The fitted qualifying component means Q classification, even if the
     # simulation itself already uses a later official FIA starting grid.
-    qualifying = pd.to_numeric(features.set_index('Driver').get('actual_grid_position',pd.Series(dtype=float)),errors='coerce')
-    q_positions = matched.Driver.map(qualifying)
-    if stage=='Q' and sorted(q_positions.dropna())==list(range(1,len(matched)+1)):
-        matched['grid_position']=q_positions
-        matched['grid_source']='actual_session_results'
+    if stage == 'Q':
+        _apply_qualifying(matched, features)
     practice_folder = Path(practice['folder'])
     practice_frame = pd.read_csv(practice_folder/'practice_features.csv')
     results = pd.read_csv(suite_path.parent/'results.csv')
-    # The live packet replaces target practice only. Fitted weights and archives stay immutable.
+    form_packet = None
+    if assumptions.get('form_history') == 'official_asof_v1':
+        results, form_packet = _form_snapshot(root, context, results)
     drivers,components,dnf,availability = build_components(matched,target,stage,results,practice_frame,
         n_sims=model['assumptions']['component_simulations'])
     stage_prediction = blend(components,[fit['weights'][n] for n in COMPONENTS])
@@ -413,6 +518,9 @@ def capture_trial(root, forecast_folder, *, now=None, loader=None):
     (folder/'practice_features.csv').write_bytes((practice_folder/'practice_features.csv').read_bytes())
     dump_new(folder/'simulation_inputs.json',inputs)
     files = [n+'.csv' for n in tables]+['features.csv','practice_features.csv','simulation_inputs.json']
+    if form_packet is not None:
+        dump_new(folder/'form_history.json', form_packet)
+        files.append('form_history.json')
     if grid_packet is not None:
         dump_new(folder/'grid_influence_inputs.json', grid_packet)
         files.append('grid_influence_inputs.json')
@@ -436,7 +544,7 @@ def capture_trial(root, forecast_folder, *, now=None, loader=None):
         'limitations':['Local timestamps are unattested.',
             'Practice observed now; session completion must precede the source forecast cutoff.',
             'FP1/FP3 are collected but the existing trained component uses FP2 only.',
-            'Fitted weights and recent-form outcome archive are pinned, not automatically retrained.']}
+            'Fitted weights stay fixed. Recent form uses only earlier eligible outcomes.']}
     dump_new(folder/'manifest.json',manifest)
     return {'status':'captured','folder':str(folder),'practice':practice,'availability':availability}
 
@@ -458,7 +566,24 @@ def try_collect_current_practice(root,context):
         return {'status':'collection_failed','error_type':type(exc).__name__,'error':str(exc)[:300]}
 
 
-def score_trials(root, *, now=None):
+def _classification_evidence(folder, context, actual, score):
+    sources = set(actual.actual_result_source)
+    if sources == {'fastf1_results'}:
+        return None
+    path = folder/'classification_evidence.json'
+    if (sources - {'fastf1_results', 'fia_final_classification'}
+            or set(score.get('result_sources', [])) != sources or not path.is_file()):
+        raise ValueError('Complete official results required.')
+    evidence = json.loads(path.read_text(encoding='utf-8'))
+    repairs = actual.loc[actual.actual_result_source.eq('fia_final_classification'), 'Driver']
+    if (any(evidence.get(key) != context[key] for key in ('year', 'round', 'event'))
+            or sorted(evidence.get('added_drivers', [])) != sorted(repairs)
+            or not str(evidence.get('official_classification', '')).startswith('https://www.fia.com/')):
+        raise ValueError('FIA classification evidence does not match the scoring record.')
+    return digest(path)
+
+
+def score_trials(root, *, now=None, only_races=None):
     """Reuse independently completed official scoring; no downloads or posting."""
     root = Path(root); current = utc(now or datetime.now(timezone.utc)); reports=[]
     for path in sorted((root/ROOT/'captures').glob('*/manifest.json')):
@@ -467,6 +592,8 @@ def score_trials(root, *, now=None):
             continue
         try:
             manifest = json.loads(path.read_text(encoding='utf-8')); context=manifest['context']
+            if only_races is not None and (context['year'], context['round']) not in only_races:
+                continue
             if current<utc(context['race_start_utc'])+timedelta(hours=8):
                 continue
             if (manifest['category']!='prospective_prediction_trial'
@@ -494,9 +621,9 @@ def score_trials(root, *, now=None):
                 continue
             actual=pd.read_csv(official/'actual_results.csv').sort_values('Driver')
             if (actual.Driver.isna().any() or actual.Driver.duplicated().any()
-                    or not actual.actual_result_source.eq('fastf1_results').all()
                     or sorted(actual.actual_position)!=list(range(1,len(actual)+1))):
                 raise ValueError('Complete official results required.')
+            evidence_sha = _classification_evidence(official, context, actual, score)
             actual_dnf=actual.actual_dnf.map({True:1.,False:0.,'True':1.,'False':0.}).to_numpy(float)
             scores={}
             for name in VARIANTS:
@@ -504,16 +631,22 @@ def score_trials(root, *, now=None):
                     continue
                 frame=pd.read_csv(folder/(name+'.csv')).sort_values('Driver')
                 if frame.Driver.tolist()!=actual.Driver.tolist():
-                    raise ValueError('Trial and official roster differ.')
+                    forecast_drivers, actual_drivers = set(frame.Driver), set(actual.Driver)
+                    reports.append({'status':'roster_mismatch','folder':str(folder),'variant':name,
+                                    'forecast_only':sorted(forecast_drivers - actual_drivers),
+                                    'official_only':sorted(actual_drivers - forecast_drivers)})
+                    break
                 scores[name]=metrics(validate_forecast(frame[list(FORECAST_COLUMNS)]),
                     actual.actual_position.to_numpy(float),frame.dnf_chance.to_numpy(float),actual_dnf)
-            dump_new(folder/'score.json',{'created_at_utc':current.isoformat(),'metrics':scores,
-                'manifest_sha256':digest(path),'official_score_folder':str(official.resolve()),
-                'actual_results_sha256':digest(official/'actual_results.csv'),
-                'known_dnf_drivers':int(np.isfinite(actual_dnf).sum()),
-                'unknown_dnf_drivers':int((~np.isfinite(actual_dnf)).sum()),
-                'activated':False,'promotion_approved':False})
-            reports.append({'status':'scored','folder':str(folder)})
+            else:
+                evidence_hash = {'classification_evidence_sha256': evidence_sha} if evidence_sha else {}
+                dump_new(folder/'score.json',{'created_at_utc':current.isoformat(),'metrics':scores,
+                    'manifest_sha256':digest(path),'official_score_folder':str(official.resolve()),
+                    'actual_results_sha256':digest(official/'actual_results.csv'),
+                    'known_dnf_drivers':int(np.isfinite(actual_dnf).sum()),
+                    'unknown_dnf_drivers':int((~np.isfinite(actual_dnf)).sum()),
+                    'activated':False,'promotion_approved':False,**evidence_hash})
+                reports.append({'status':'scored','folder':str(folder)})
         except Exception as exc:
             reports.append({'status':'score_failed','folder':str(folder),'error_type':type(exc).__name__,'error':str(exc)[:250]})
     return reports
@@ -536,7 +669,14 @@ def comparison_report(root):
             if active_suite and manifest['suite_sha256']!=active_suite:
                 continue
             verify_capture(path.parent,manifest)
-            captures.append({'suite':manifest['suite_sha256'],'year':context['year'],'round':context['round'],
+            form_active = manifest['availability'].get('recent_form', {}).get('available', False)
+            q_verified = False
+            if context['session'] == 'Q' and 'qualifying_order.csv' in manifest.get('files', {}):
+                order = _qualifying_order(pd.read_csv(path.parent/'features.csv'))
+                stored = pd.read_csv(path.parent/'qualifying_order.csv').set_index('Driver').avg_finish
+                q_verified = bool(order is not None and len(order) == len(stored)
+                                  and stored.index.is_unique and order.reindex(stored.index).eq(stored).all())
+            captures.append({'recent_form_active':form_active, 'verified_q_order':q_verified, 'suite':manifest['suite_sha256'],'year':context['year'],'round':context['round'],
                 'session':context['session'],'event':context['event'],'captured_at_utc':manifest['created_at_utc'],
                 'practice_coverage':manifest['availability']['practice']['coverage'],
                 'candidate_runs':manifest.get('candidate_runs', {}),'folder':str(path.parent)})
@@ -547,16 +687,21 @@ def comparison_report(root):
             if not score_path.is_file():
                 continue
             score=json.loads(score_path.read_text(encoding='utf-8'))
-            if score['manifest_sha256']!=digest(path) or score['actual_results_sha256']!=digest(Path(score['official_score_folder'])/'actual_results.csv'):
+            official = Path(score['official_score_folder'])
+            evidence_sha = score.get('classification_evidence_sha256')
+            if (score['manifest_sha256']!=digest(path) or score['actual_results_sha256']!=digest(official/'actual_results.csv')
+                    or (evidence_sha and evidence_sha!=digest(official/'classification_evidence.json'))):
                 raise ValueError('Scored trial evidence changed.')
             for variant,values in score['metrics'].items():
                 if variant=='stronger_grid' and not manifest['stronger_grid_applicable']:
                     continue
+                if variant == 'qualifying_order' and not q_verified:
+                    variant = 'unverified_order'
                 # Derived at report time so frozen score files stay byte-for-byte.
                 derived={'threshold_rps':float(np.mean([values[m] for m in THRESHOLD_BRIERS]))
                          if all(values.get(m) is not None for m in THRESHOLD_BRIERS) else None}
                 rows.append({'suite':manifest['suite_sha256'],'year':context['year'],'round':context['round'],
-                    'session':context['session'],'variant':variant,**derived,**values})
+                    'session':context['session'],'variant':variant,'form_active':form_active,**values,**derived})
         except Exception as exc:
             failures.append({'folder':str(path.parent),'error':str(exc)[:250]})
     frame=pd.DataFrame(rows); summaries=[]; comparisons=[]
@@ -590,10 +735,15 @@ def comparison_report(root):
                 beats_q=(len(qp)==len(pair) and float(qp.finish_mae_candidate.mean())<float(qp.finish_mae.mean())) if stage=='Q' else True
                 # Finish MAE blocks only when the whole-race interval shows it clearly worse.
                 mae_clearly_worse=intervals['finish_delta_ci_low'] is None or intervals['finish_delta_ci_low']>0
-                eligible=(len(pair)>=6 and rps_improvement is not None and rps_improvement>=.05 and beats_q
+                active_form_races = int(pair.form_active_candidate.sum())
+                complete = all(np.isfinite(pd.to_numeric(pair[m+'_'+side], errors='coerce')).all()
+                               for m in ('finish_mae', *NO_REGRESSION) for side in ('candidate','baseline'))
+                eligible=(complete and suite_health != 'invalid'
+                    and (variant != 'stage_blend' or active_form_races >= 6)
+                    and len(pair)>=6 and rps_improvement is not None and rps_improvement>=.05 and beats_q
                     and not mae_clearly_worse
                     and all(differences[m] is not None and differences[m]<=0 for m in NO_REGRESSION))
-                comparisons.append({'suite':suite,'session':stage,'candidate':variant,'baseline':baseline_name,'paired_races':len(pair),
+                comparisons.append({'suite':suite,'session':stage,'candidate':variant,'baseline':baseline_name,'paired_races':len(pair), 'active_form_races':active_form_races,
                     'threshold_rps_improvement':rps_improvement,'loss_improvement':improvement,'q_beats_qualifying_order':beats_q,**intervals,
                     **{m+'_delta':v for m,v in differences.items()},'eligible_for_review':eligible,
                     'activated':False,'promotion_approved':False})

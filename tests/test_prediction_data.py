@@ -130,7 +130,7 @@ def test_fia_grid_requires_complete_identity_and_cutoff_excludes_later_revision(
         parse_document(doc, row, roster())
     assert published_utc('undated') is pd.NaT
     row['session'] = 'S'
-    with pytest.raises(ValueError, match='Sprint'):
+    with pytest.raises(ValueError, match='title and target session do not match'):
         parse_document(doc, row, roster())
 
 

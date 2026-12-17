@@ -300,6 +300,7 @@ def simulate_races(
     team_noise_seconds: float | None = None,
     sample_estimated_grid: bool = False,
     parameter_overrides: dict | None = None,
+    qualifying_race_link_seconds: float = 0.0,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
     Simulates races by estimating total projected race time per driver.
@@ -328,6 +329,18 @@ def simulate_races(
         raise ValueError('Choose one safety-car candidate.')
     base = _prepare_features(features)
     overrides = _validate_parameter_overrides(parameter_overrides)
+    if 'race_time_model' in base:
+        from src.model_config import Q_RACE_TIME_MODEL
+        profiles = base.race_time_model.fillna('legacy').unique()
+        if len(profiles)!=1 or profiles[0] not in {'legacy',Q_RACE_TIME_MODEL}:
+            raise ValueError('Race-time model must be uniform and supported for the complete field.')
+        if profiles[0]==Q_RACE_TIME_MODEL:
+            if agent_settings is not None or pit_plans is not None or single_degradation_multiplier is not None:
+                raise ValueError('Q tyre-loss profile requires the established aggregate engine.')
+            for key in ('tyre_deg_multiplier','long_run_penalty_multiplier'):
+                if overrides.get(key,0)!=0:
+                    raise ValueError('Explicit override contradicts the recorded Q tyre-loss profile.')
+                overrides[key] = 0.0
     if 'grid_loss_multiplier' in overrides and grid_loss_multiplier is not None:
         raise ValueError('Override grid_loss_multiplier once.')
     if 'tyre_deg_multiplier' in overrides and single_degradation_multiplier is not None:
@@ -531,6 +544,9 @@ def simulate_races(
     grid_matrix = np.broadcast_to(grid, (n_sims, n_drivers))
     qualifying_matrix = np.broadcast_to(qualifying, (n_sims, n_drivers))
     grid_sampled = bool(sample_estimated_grid) and base["grid_source"].eq("estimated_model_grid").all()
+    if qualifying_race_link_seconds and (not grid_sampled or not np.isfinite(qualifying_race_link_seconds)
+                                         or qualifying_race_link_seconds < 0):
+        raise ValueError('Qualifying pace link requires a sampled grid and a finite non-negative scale.')
     if grid_sampled:
         from src.grid_penalties import sample_grids
         places = (base["grid_penalty_places"].to_numpy(dtype=float)
@@ -538,6 +554,10 @@ def simulate_races(
         back = (base["grid_penalty_back"].to_numpy(dtype=bool)
                 if "grid_penalty_back" in base.columns else np.zeros(n_drivers, dtype=bool))
         qualifying_matrix, grid_matrix = sample_grids(qualifying, places, back, n_sims, seed)
+        if qualifying_race_link_seconds:
+            # Experimental shared pace surprise. Grid penalties never change underlying pace.
+            residual = qualifying_matrix - qualifying_matrix.mean(axis=0)
+            projected_times += residual * qualifying_race_link_seconds
         sampled_grid_loss = ((grid_matrix - 1) * float(overtaking_difficulty)
                              * grid_confidence.reshape(1, n_drivers) * grid_loss_multiplier)
         projected_times = projected_times + sampled_grid_loss - grid_loss.reshape(1, n_drivers)
@@ -629,17 +649,15 @@ def simulate_races(
 
     positions_gained = grid_matrix - positions
 
-    # Fastest lap: the car closest to the front (with noise) among those that
-    # finished in the top ten. Only one car per race gets the award.
+    # Fantasy awards fastest lap independently of the top-ten points cutoff.
+    # Keep the same random stream and use single-lap pace, not total race time.
     fastest_lap_matrix = np.zeros((n_sims, n_drivers), dtype=bool)
 
     fastest_lap_score = (
-        projected_times
-        - projected_times.min(axis=1).reshape(n_sims, 1)
-        + rng.normal(0, 2.0, size=(n_sims, n_drivers))
+        race_pace + rng.normal(0, 1.0, size=(n_sims, n_drivers))
     )
 
-    eligible_fastest_lap = (~dnf_matrix) & (positions <= 10)
+    eligible_fastest_lap = ~dnf_matrix
 
     fastest_lap_score = np.where(
         eligible_fastest_lap,
@@ -841,6 +859,7 @@ def summarise_results(base, results, grid_loss_multiplier):
             "estimated_race_laps",
             "base_winner_race_time_seconds",
             "performance_model_version",
+            "race_time_model",
             "race_pace_current_weight",
             "race_pace_history_weight",
             "race_pace_blend_version",

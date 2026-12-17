@@ -84,3 +84,11 @@ setup_project.py
 .vscode/
 .DS_Store
 config/classification_checks.json
+
+# Local-only data, scratch work and large media (kept on disk, not in Git)
+data/historical_library/
+work/
+docs/design/screenshots/*.mp4
+portable_app/web/mcl39.glb
+config/.bundled_seed.json
+scripts/move_project_to_e.ps1

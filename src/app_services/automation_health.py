@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from src.app_services.simulation_jobs import write_json
 
-OPTIONAL = {'fantasy_collection', 'fia_collection', 'ensemble_shadow',
+OPTIONAL = {'fantasy_collection', 'fantasy_deadline', 'fia_collection', 'ensemble_shadow',
             'ensemble_shadow_scoring', 'prediction_trial', 'prediction_trial_scoring',
             'prediction_trial_report', 'current_practice', 'weather_update', 'form_shadow'}
 
@@ -18,7 +18,8 @@ def summarize(result):
             state = value.get('delivery_state')
             if status == 'waiting_for_results' or (value.get('skipped') and state == 'pending'):
                 waiting.append('.'.join(path) or 'run')
-            elif (status in {'error', 'failed', 'capture_failed', 'score_failed', 'unreadable', 'access_unavailable'}
+            elif (status in {'error', 'failed', 'capture_failed', 'score_failed', 'unreadable', 'access_unavailable',
+                            'partial', 'review_required', 'waiting_for_roster'}
                     or value.get('requires_review') or state in {'sending', 'uncertain'}
                     or (value.get('ok') is False and not value.get('skipped'))):
                 target = warnings if path and (path[0] in OPTIONAL or 'classification_checks' in path) else failures

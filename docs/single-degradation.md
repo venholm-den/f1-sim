@@ -1,5 +1,13 @@
 # Single degradation candidate (`single_degradation_v1`)
 
+Live Q update, 21 November 2026: the selected replacement is
+`q_no_direct_or_long_run_v1`, which disables two time-loss terms. It is a
+different arm from this single-degradation candidate, including weight 2.
+The retrospective audit slightly favoured the selected arm on finish MAE and
+threshold RPS; the user explicitly authorised its Q-only rollout. See
+`accuracy-improvements.md` for scope and validation limits. Historical candidate
+results and promotion decisions are retained below.
+
 The legacy engine counts practice tyre degradation (`deg_per_lap`, clipped to
 `tyre_deg_score`) four times:
 

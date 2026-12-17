@@ -55,6 +55,35 @@ def _config_data_paths(config: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def _fia_grid_health(frame: pd.DataFrame) -> tuple[str, str]:
+    """CSV schema health does not prove the latest published grid was decoded."""
+    from src.data_sources.fia_documents import FIA_DOCUMENT_COLUMNS
+    from src.data_sources.fia_extraction import published_utc
+    from src.data_sources.fia_asof import context_asof
+
+    if frame.empty or not set(FIA_DOCUMENT_COLUMNS).issubset(frame):
+        return 'valid', 'Ready'
+    frame = frame.fillna('').copy()
+    frame['year'] = pd.to_numeric(frame['year'],errors='coerce')
+    now = pd.Timestamp.now(tz='UTC')
+    stamps = pd.to_datetime(frame.published_at.map(published_utc),utc=True,errors='coerce')
+    available = frame[stamps.le(now) & frame.year.notna()]
+    if available.empty:
+        return 'valid', 'Ready'
+    latest = available.loc[stamps.loc[available.index].idxmax()]
+    event = frame[frame.year.eq(latest.year) & frame.event.eq(latest.event)]
+    grids = event[event.session.eq('R') & event.document_title.str.contains('starting grid',case=False,na=False)
+                  & ~event.document_title.str.contains('sprint',case=False,na=False)]
+    recalled = set(event.loc[event.status.eq('recalled'),'doc_number'])
+    grids = grids[~grids.doc_number.isin(recalled)]
+    if grids.empty:
+        return 'valid', 'Ready'
+    context = context_asof(frame,int(latest.year),latest.event,now)
+    if context['official_grid'].empty:
+        return 'warning', f'{latest.event}: published starting grid is awaiting verification.'
+    return 'valid', f'{latest.event}: verified starting grid for {len(context["official_grid"])} drivers.'
+
+
 def validate_data_sources(config: dict[str, Any]) -> list[DataSourceStatus]:
     paths = _config_data_paths(config)
     statuses: list[DataSourceStatus] = []
@@ -85,6 +114,8 @@ def validate_data_sources(config: dict[str, Any]) -> list[DataSourceStatus]:
             missing = [column for column in required_columns if column not in frame.columns]
             status = "valid" if not missing else "invalid"
             message = "Ready" if not missing else f"Missing columns: {', '.join(missing)}"
+            if key == 'fia_document_index' and not missing:
+                status, message = _fia_grid_health(frame)
         except Exception as exc:
             frame = pd.DataFrame()
             missing = list(requirement["required_columns"])
