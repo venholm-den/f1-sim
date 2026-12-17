@@ -101,6 +101,14 @@ def test_no_team_within_budget_is_reported():
         pick_teams(drivers, constructors, budget=100, rules={'drivers': 2, 'constructors': 2})
 
 
+def test_single_lineup_matches_stable_ranking_for_tied_scores():
+    drivers = [{'code': code, 'price': 10, 'points': 5} for code in ('B', 'A', 'C')]
+    constructors = [{'code': code, 'price': 20, 'points': 8} for code in ('Y', 'X')]
+    rules = {'drivers': 2, 'constructors': 1}
+    assert pick_teams(drivers, constructors, rules=rules, top=1) == pick_teams(
+        drivers, constructors, rules=rules, top=5)[:1]
+
+
 def test_market_prices_join_simulated_drivers_and_teams_by_name():
     market = [{'asset_type': 'driver', 'code': 'OCO', 'price': '9.9'},
               {'asset_type': 'constructor', 'code': 'HAA', 'name': 'Haas', 'price': '12.0'},
@@ -130,6 +138,9 @@ def test_team_distribution_doubles_the_boosted_driver():
     assert result['sims'] == 2
     assert result['p10'] == pytest.approx(26 + 0.1 * 21)
     assert result['p90'] == pytest.approx(26 + 0.9 * 21)
+    paid = team_distribution({**team, 'transfer_penalty': -10}, drivers, teams)
+    for quantile in ('p10', 'p50', 'p90'):
+        assert paid[quantile] == pytest.approx(result[quantile] - 10)
 
 
 def test_desktop_picks_a_team_from_the_run_and_latest_official_prices(tmp_path, monkeypatch):
@@ -166,7 +177,10 @@ def test_desktop_picks_a_team_from_the_run_and_latest_official_prices(tmp_path, 
     assert {a['price'] for a in result['drivers'] if a['code'] == 'D1'} == {10.0}
 
     planned = api.fantasy_team({'output_dir': str(run)}, current=['D3', 'D4', 'D5', 'D6', 'D2', 'T3', 'T2'],
-                               bank=5, free_transfers=2)
+                               bank=5, free_transfers=2, held_boost='D6')
+    assert planned['current']['boost'] == 'D6'
+    assert planned['current']['expected_points'] == 25+20+15+10+5+30+10+5
+    assert planned['scenario_only']
     assert planned['current']['transfers_in'] == [] and planned['current']['budget_left'] == 5
     assert len(planned['teams'][0]['transfers_in']) >= 1
     assert planned['budget'] == pytest.approx(sum([11, 12, 13, 14, 15, 20, 20]) + 5)
