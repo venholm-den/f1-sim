@@ -2,31 +2,45 @@
 from __future__ import annotations
 
 import pandas as pd
+from fastf1.exceptions import DataNotLoadedError
 
-from src.data_sources.fia_extraction import published_utc
+from src.data_sources.fia_extraction import published_utc, starting_grid_document
 
 
-def context_asof(index, year, event, cutoff):
-    empty = {name:pd.DataFrame() for name in ('official_grid','penalties','summons','classification')}
-    if cutoff is None:
-        return empty
-    stamp = pd.Timestamp(cutoff)
-    if stamp.tzinfo is None:
-        raise ValueError('FIA cutoff must be timezone aware.')
-    frame = index[index.year.eq(year) & index.event.str.casefold().eq(str(event).casefold())].copy()
-    if frame.empty:
-        return empty
-    frame['_published'] = pd.to_datetime(frame.published_at.map(published_utc),utc=True,errors='coerce')
-    frame['_seen'] = pd.to_datetime(frame.first_seen_at_utc,utc=True,errors='coerce',format='mixed')
-    # Unobserved or undated extraction cannot qualify for a frozen forecast.
-    frame = frame[frame._published.le(stamp) & frame._seen.le(stamp)]
-    recalled = set(frame.loc[frame.status.eq('recalled'),'doc_number'].dropna())
-    frame = frame[~frame.doc_number.isin(recalled)]
-    grids = frame[frame.status.eq('verified_grid') & frame.session.eq('R') &
-                  ~frame.document_title.str.contains('sprint',case=False,na=False)].copy()
+def _deduplicate_penalties(penalties):
+    """Prefer decisions, using a later grid summary when decisions are incomplete.
+
+    A grid note can refer to multiple cars or aggregate several decisions. It
+    repeats their total; it is never an additional sanction to sum on top.
+    """
+    footnote = penalties.document_type.eq('grid_penalty')
+    decisions = penalties[~footnote].sort_values('_published',ascending=False)
+    decisions = decisions.drop_duplicates(['driver','decision_reference','penalty_type'])
+    notes = penalties[footnote].sort_values('_published',ascending=False)
+    summaries = []
+    for (driver,kind), group in notes.groupby(['driver','penalty_type']):
+        # Provisional and final grid summaries are revisions, not extra drops.
+        latest = group[group._published.eq(group._published.max())]
+        latest = latest.drop_duplicates(['decision_reference','penalty_value'])
+        prior = decisions[decisions.driver.eq(driver) & decisions.penalty_type.eq(kind)
+                          & decisions._published.le(latest._published.iloc[0])]
+        if prior.empty:
+            summaries.append(latest)
+        elif kind=='grid_drop':
+            known = pd.to_numeric(prior.penalty_value,errors='coerce').sum(min_count=1)
+            total = pd.to_numeric(latest.penalty_value,errors='coerce').sum(min_count=1)
+            if pd.isna(known) or pd.isna(total) or known!=total:
+                # The published grid documents the total even if one of its
+                # source decisions has not yet been collected. Keep that total
+                # in place of, rather than in addition to, earlier decisions.
+                decisions = decisions.drop(index=prior.index)
+                summaries.append(latest)
+    return pd.concat([decisions,*summaries],ignore_index=True)
+
+
+def _select_grid(latest_listing):
+    grids = latest_listing[latest_listing.status.eq('verified_grid')].copy()
     if not grids.empty:
-        latest_listing = frame[frame.session.eq('R') & frame.document_title.str.contains(
-            'starting grid',case=False,na=False) & ~frame.document_title.str.contains('sprint',case=False,na=False)]
         if not latest_listing.empty and latest_listing._published.max() > grids._published.max():
             grids = grids.iloc[:0]
         unparsed = latest_listing[latest_listing.status.eq('review_required')]
@@ -55,16 +69,50 @@ def context_asof(index, year, event, cutoff):
             grids['fia_grid_source'] = grids.document_title
             grids['fia_pit_lane_start'] = pit
             grids['fia_withdrawn'] = withdrawn
-            empty['official_grid'] = grids.drop(columns=['_published','_seen'])
-    penalties = frame[frame.status.eq('verified_decision') & frame.penalty_type.isin(
-        ['grid_drop','pit_lane','back_of_grid']) & frame.target_session.eq('R')].copy()
+            return grids.drop(columns=['_published','_seen'])
+    return pd.DataFrame()
+
+
+def context_asof(index, year, event, cutoff):
+    empty = {name:pd.DataFrame() for name in ('official_grid','penalties','summons','classification',
+                                              'sprint_grid','sprint_penalties')}
+    if cutoff is None:
+        return empty
+    stamp = pd.Timestamp(cutoff)
+    if stamp.tzinfo is None:
+        raise ValueError('FIA cutoff must be timezone aware.')
+    frame = index[index.year.eq(year) & index.event.str.casefold().eq(str(event).casefold())].copy()
+    if frame.empty:
+        return empty
+    frame['_published'] = pd.to_datetime(frame.published_at.map(published_utc),utc=True,errors='coerce')
+    frame['_seen'] = pd.to_datetime(frame.first_seen_at_utc,utc=True,errors='coerce',format='mixed')
+    # Unobserved or undated extraction cannot qualify for a frozen forecast.
+    frame = frame[frame._published.le(stamp) & frame._seen.le(stamp)]
+    recalls = frame[frame.status.eq('recalled')]
+    recalled_numbers = set(recalls.doc_number.dropna()) - {''}
+    recalled_urls = set(recalls.document_url.dropna()) - {''}
+    recalled = frame.doc_number.isin(recalled_numbers) | frame.document_url.isin(recalled_urls)
+    active = frame[~recalled]
+    grid_rows = active[active.session.eq('R') & active.document_title.str.contains(
+        'starting grid',case=False,na=False) & ~active.document_title.str.contains('sprint',case=False,na=False)]
+    empty['official_grid'] = _select_grid(grid_rows)
+    penalties = active[active.status.eq('verified_decision') & active.penalty_type.isin(
+        ['grid_drop','pit_lane','back_of_grid'])]
+    sprint_penalties = penalties[penalties.target_session.eq('S')]
+    sprint_listings = frame[frame.session.eq('S') & frame.document_title.map(
+        lambda title: starting_grid_document(title, 'S'))].copy()
+    if not sprint_listings.empty:
+        # A recalled or superseded Sprint grid cannot reappear as an older FIA fallback.
+        sprint_listings.loc[recalled.reindex(sprint_listings.index), 'status'] = 'review_required'
+        sprint_grid = _select_grid(sprint_listings)
+        if not sprint_grid.empty and not sprint_penalties._published.gt(sprint_listings._published.max()).any():
+            empty['sprint_grid'] = sprint_grid
+    if not sprint_penalties.empty:
+        empty['sprint_penalties'] = _deduplicate_penalties(sprint_penalties).drop(columns=['_published','_seen'])
+    penalties = penalties[penalties.target_session.eq('R')]
     if not penalties.empty:
-        # Grid footnotes repeat a stewards decision. One decision per driver;
-        # prefer the original decision text over a later grid summary.
-        penalties['_footnote'] = penalties.document_type.eq('grid_penalty')
-        penalties = penalties.sort_values(['_footnote','_published'],ascending=[True,False])
-        penalties = penalties.drop_duplicates(['driver','decision_reference','penalty_type'])
-        empty['penalties'] = penalties.drop(columns=['_published','_seen','_footnote'])
+        penalties = _deduplicate_penalties(penalties)
+        empty['penalties'] = penalties.drop(columns=['_published','_seen'])
     return empty
 
 
@@ -89,7 +137,7 @@ def feature_cutoff(session, metadata, requested=None, *, now=None):
         times = pd.to_timedelta(status.Time,errors='coerce')
         if times.notna().any() and pd.notna(t0):
             return min(current,t0+times.max()).isoformat()
-    except (AttributeError,KeyError,ValueError,TypeError):
+    except (AttributeError,KeyError,ValueError,TypeError,DataNotLoadedError):
         pass
     date = pd.to_datetime(getattr(session,'date',None),utc=True,errors='coerce')
     return min(current,date).isoformat() if pd.notna(date) else None

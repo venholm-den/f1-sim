@@ -23,6 +23,10 @@ class OpenF1Endpoint:
 
 
 OPENF1_ENDPOINTS = {
+    "team_radio": OpenF1Endpoint(
+        name="team_radio", path="/team_radio",
+        purpose="Selected timestamped radio recordings for historical replay.",
+    ),
     "session_result": OpenF1Endpoint(
         name="session_result", path="/session_result",
         purpose="Independent published session classification, including DNF/DNS/DSQ flags.",
