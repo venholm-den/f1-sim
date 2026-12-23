@@ -1,5 +1,7 @@
 # Race Workbench: Windows beta 0.2.0-beta.1
 
+> This guide describes the 0.2.0-beta.1 package. The app has since been redesigned around eight top-bar sections (see [Run the portable app](portable-app.md)), and later builds are named per release, such as the [17 December Strategy Centre build](strategy-centre-release.md). The packaging, workspace and Discord notes below still apply.
+
 An experimental local-first race forecasting app. This is a private testing
 candidate, not yet a signed or publicly published release. No central service,
 accounts, telemetry uploads, subscription, or auto-updater is included.

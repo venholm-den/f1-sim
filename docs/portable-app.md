@@ -41,6 +41,15 @@ If FastF1 cannot load a session (not run yet, timing data not published, rate
 limit, or no connection), the run stops with a plain-language reason under the
 log instead of only a traceback. The full traceback stays in the log.
 
+To open the app in your web browser instead of a desktop window, or to start it without opening a tab:
+
+```powershell
+python -m portable_app.web_main --browser
+python -m portable_app.web_main --browser --no-open
+```
+
+The browser server listens on `127.0.0.1` only and prints its address.
+
 For pywebview debug mode:
 
 ```powershell
@@ -56,32 +65,38 @@ pip install -r requirements.txt
 pip install -r requirements-dev.txt
 ```
 
-Build:
+Build, giving each release a new name:
 
 ```powershell
-.\scripts\build_portable_app.ps1
+.\scripts\build_portable_app.ps1 -Name RaceWorkbench-<date>-<label>
 ```
 
 Output:
 
 ```text
-dist\F1RaceSimulatorPortable\F1RaceSimulatorPortable.exe
+dist\<Name>\<Name>.exe
 ```
 
-This is a folder-style PyInstaller onedir app. Keep the whole `dist\F1RaceSimulatorPortable\` folder together when sharing it.
+This is a folder-style PyInstaller onedir app. Keep the whole `dist\<Name>\` folder, including `_internal`, together when sharing it. The script refuses to overwrite an existing release, so earlier builds are preserved. Without `-Name` it uses the default in the script (currently `RaceWorkbenchBeta-0.2.0-beta.2`), which fails if that build already exists.
 
 ## What the App Provides
 
-- Race setup and run controls.
-- Season and event dropdowns.
-- Data-source status and CSV previews.
-- Background simulation execution with run log.
-- Dashboard charts for win, podium, DNF, and fantasy outcomes.
-- Model Signals view including current-session signal quality, uncertainty, reliability, and historical calibration signals.
-- Track map view with FastF1 track-position rendering when lap telemetry is available.
-- Weather view with forecast/session weather summaries.
-- Strategy and output tables.
-- Race review view for completed-event outputs.
+The top bar has eight sections. The **Workshop** menu on the right holds Data sources, Historical data, Model training, Settings and a link to the Simulink and Discord tools.
+
+| Section | Pages |
+| --- | --- |
+| **Weekend** | Overview, Race setup, Practice, Qualifying, Weather & risk, Track map |
+| **Predict** | Results, Model signals, Reliability, Tyre strategy |
+| **Fantasy** | Starting team, best team within budget, Before team lock, [Fantasy Strategy Centre](fantasy-strategy-centre.md) |
+| **Replay** | Session replay with [Race Theatre](race-theatre.md), Race review |
+| **Championship** | Standings and title odds for the rest of the season |
+| **Drivers** | Season form and team-mate head-to-heads |
+| **Lab** | What if, Compare runs, Freeze a forecast, [Research](autonomous-research-lab.md) |
+| **Accuracy** | Frozen forecasts scored against official results |
+
+Number keys 1 to 8 jump between sections. Championship, Drivers and Replay read the local historical archive, so download the season in **Workshop → Historical data** first.
+
+![Results](images/app/results.png)
 
 ## Bundled Data
 

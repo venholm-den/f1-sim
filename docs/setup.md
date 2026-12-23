@@ -3,7 +3,7 @@
 ## Requirements
 
 - Windows PowerShell for the documented commands.
-- Python matching the project virtual environment.
+- Python 3.12 (the version CI tests with).
 - Internet access for first FastF1/Open-Meteo data pulls.
 
 ## Create a Virtual Environment
