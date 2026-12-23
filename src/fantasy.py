@@ -391,7 +391,9 @@ def add_simulated_fantasy_points(
         sprint_place = sprint_position.map(
             lambda position: _points_from_position(position, sprint_map)
         ).fillna(0.0).where(~sprint_unscored, 0.0)
-        sprint_change = _position_change_points(sprint_gained, scoring).where(~sprint_unscored, 0.0)
+        sprint_change = _position_change_points(sprint_gained, scoring).clip(
+            lower=_scoring_value("sprint_position_change_min", None, scoring)
+        ).where(~sprint_unscored, 0.0)
         sprint_overtakes, _ = _overtakes(
             df, "sprint_overtakes", sprint_gained, sprint_unscored, "sprint", scoring)
         sprint_fastest = _to_bool_series(_series_or_default(df, "sprint_fastest_lap", False))
@@ -404,6 +406,12 @@ def add_simulated_fantasy_points(
             + sprint_dsq.astype(float) * value("sprint_disqualified_penalty", -10.0)
         ).where(held, 0.0)
         df["sprint_fantasy_points"] = sprint_fantasy_points
+        # Retain the two Sprint categories that can be negative for chip forecasts.
+        df["sprint_change_points"] = sprint_change.where(held, 0.0)
+        df["sprint_penalty_points"] = (
+            sprint_dnf.astype(float) * value("sprint_dnf_penalty", -10.0)
+            + sprint_dsq.astype(float) * value("sprint_disqualified_penalty", -10.0)
+        ).where(held, 0.0)
 
     df["fantasy_points"] = (
         df["finish_fantasy_points"]
@@ -495,6 +503,10 @@ def constructor_fantasy_summary(
     pit_stop_points: dict[str, float] | None = None,
 ) -> pd.DataFrame:
     teams = add_constructor_fantasy_points(fantasy_results, scoring, pit_stop_points)
+    return summarize_constructor_fantasy_points(teams)
+
+
+def summarize_constructor_fantasy_points(teams: pd.DataFrame) -> pd.DataFrame:
     if teams.empty:
         return pd.DataFrame(columns=["Team", "avg_constructor_points"])
     points = "constructor_fantasy_points"

@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from portable_app.instance_lock import workspace_lock
 from src.app_services.beta import next_race, run_forecast, verified_snapshot
+from src.sprint import FIA_SPRINT_GRID_SOURCE, SQ_GRID_SOURCE, SPRINT_GRID_FILE
 from src.app_services.simulation_jobs import write_json
 from src.discord_post import delivery_state, post_files_to_discord, validate_message, validate_webhook_url
 from src.app_services.discord_reports import forecast_message
@@ -44,6 +45,15 @@ def find_frozen_forecast(root: Path, context: dict) -> Path | None:
             continue
         try:
             manifest = verified_snapshot(folder)
+            stage = context['session']
+            if context.get('sprint_weekend') and stage in {'FP1', 'SQ'}:
+                grid = _read_json(folder / 'frozen' / SPRINT_GRID_FILE)
+                confirmed = context.get('session_evidence', {}).get(stage) == 'completed_session_data'
+                saved_evidence = manifest['context'].get('session_evidence', {})
+                if (not grid or SPRINT_GRID_FILE not in manifest['files']
+                        or (confirmed and saved_evidence.get(stage) != 'completed_session_data')
+                        or (stage == 'SQ' and grid.get('source') not in {SQ_GRID_SOURCE, FIA_SPRINT_GRID_SOURCE})):
+                    continue
             created = datetime.fromisoformat(manifest['created_at_utc'])
             requested = datetime.fromisoformat(job.get('created_at', manifest['created_at_utc']))
             if created.tzinfo is None or requested.tzinfo is None:
@@ -247,6 +257,7 @@ def run_automated_forecast(
     overtaking_difficulty: float = FORECAST_DEFAULTS['overtaking_difficulty'],
     discord_enabled: bool = False,
     post_race_enabled: bool = False,
+    retry_fia_roster: bool = False,
 ) -> dict:
     """Run for a new session or changed verified FIA grid; retain every snapshot."""
     root = Path(root).resolve()
@@ -267,14 +278,37 @@ def run_automated_forecast(
             from src.app_services.post_race_automation import run_post_race_queue
             post_race = run_post_race_queue(root, discord_enabled=discord_enabled)
         context = next_race(root)
+        fia_retry = None
+        if retry_fia_roster:
+            # next_race has now loaded the eligible pre-race session. Recover
+            # blocked documents before selecting a grid or freezing a forecast.
+            from src.data_sources.fia_sync import refresh
+            try:
+                fia_retry = refresh(root,year=context['year'],force=True)
+            except Exception as exc:
+                fia_retry = {'status':'failed','error_type':type(exc).__name__}
+            fia_retry['roster_retry_attempted'] = True
+            context = {**context,'data_cutoff_utc':datetime.now(timezone.utc).isoformat()}
         existing = find_frozen_forecast(root, context)
+        from src.performance import configured_race_time_model, saved_race_time_model
+        expected_model = configured_race_time_model(root, context['session'])
+        if expected_model != 'legacy':
+            context = {**context, 'race_time_model': expected_model}
         grid_update = None
         if existing is not None:
             from src.app_services.grid_updates import forecast_grid_status
             grid_update = forecast_grid_status(root, existing, context, cutoff=context['data_cutoff_utc'])
-            if grid_update['status'] == 'grid_update_available' and grid_update['refresh_allowed']:
-                context = {**context, 'revision_reason':'fia_grid_update',
-                           'supersedes_forecast':existing.name, 'grid_revision':grid_update}
+            grid_changed = grid_update['status'] == 'grid_update_available' and grid_update['refresh_allowed']
+            model_changed = (saved_race_time_model(existing) != expected_model
+                             and datetime.fromisoformat(context['data_cutoff_utc'].replace('Z', '+00:00'))
+                             < datetime.fromisoformat(context['race_start_utc'].replace('Z', '+00:00')))
+            if grid_changed or model_changed:
+                reason = ('fia_grid_and_model_update' if grid_changed and model_changed else
+                          'fia_grid_update' if grid_changed else 'model_update')
+                context = {**context, 'revision_reason':reason,
+                           'supersedes_forecast':existing.name, 'race_time_model':expected_model}
+                if grid_changed:
+                    context['grid_revision'] = grid_update
                 existing = None
         if existing is not None:
             from src.app_services.ensemble_shadow import try_capture_shadow
@@ -306,6 +340,7 @@ def run_automated_forecast(
                 "classification_checks": classification_checks,
                 "current_practice": current_practice,
                 "grid_update": grid_update,
+                "fia_roster_retry": fia_retry,
             }
 
         job_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "_" + uuid4().hex[:8]
@@ -342,6 +377,8 @@ def run_automated_forecast(
             with (folder / "run.log").open("w", encoding="utf-8", buffering=1) as log:
                 with redirect_stdout(log), redirect_stderr(log):
                     run_forecast(folder, job, context=context)
+                    if context.get('race_time_model') and saved_race_time_model(folder) != expected_model:
+                        raise ValueError('Frozen forecast does not match the configured race-time model.')
                     if context.get('grid_revision'):
                         from src.app_services.grid_updates import validate_grid_revision
                         validate_grid_revision(folder, context['grid_revision'])
@@ -389,4 +426,5 @@ def run_automated_forecast(
             "prediction_trial": prediction_trial,
             "classification_checks": classification_checks,
             "current_practice": current_practice,
+            "fia_roster_retry": fia_retry,
         }

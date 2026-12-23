@@ -18,6 +18,10 @@ References checked on 5 October 2026:
 - [Aston Martin: 2026 Spanish GP](https://www.astonmartinf1.com/en-GB/races/2026-spanish-gp/)
 - [Jolpica circuit coordinates](https://api.jolpi.ca/ergast/f1/2026.json), read through FastF1's Ergast client.
 
+## 2027 lap counts
+
+The 2027 season uses the first complete lap beyond 290 km for the race, with Monaco's 260 km exception. Sprint distance uses the first complete lap beyond 100 km from the same physical layout length. The calculated counts use reference geometry and should be checked against event bulletins. Bahrain returns to Sakhir. The returning Portuguese and Turkish events resolve to Portimão and Istanbul Park. [FIA sporting regulations, B2.3.2 and B2.5.2](https://api.fia.com/system/files/documents/fia_2027_f1_regulations_-_section_b_sporting_-_iss_01_-_2026-10-19.pdf) · [Portimão](https://www.formula1.com/en/racing/2027/portugal) · [Istanbul Park](https://www.formula1.com/en/racing/2027/turkey)
+
 ## Inputs and provenance
 
 `src/venues.py` owns circuit IDs, names, coordinates, known layout changes and

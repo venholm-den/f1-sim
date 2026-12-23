@@ -93,11 +93,18 @@ def main() -> int:
             existing = find_frozen_forecast(root, context)
             from src.app_services.grid_updates import forecast_grid_status
             grid_update = forecast_grid_status(root, existing, context, cutoff=context['data_cutoff_utc']) if existing else None
+            from src.performance import configured_race_time_model, saved_race_time_model
+            from datetime import datetime
+            expected_model = configured_race_time_model(root, context['session'])
+            model_update = bool(existing and saved_race_time_model(existing) != expected_model
+                                and datetime.fromisoformat(context['data_cutoff_utc'].replace('Z', '+00:00'))
+                                < datetime.fromisoformat(context['race_start_utc'].replace('Z', '+00:00')))
             result = {
-                "status": "grid_update_ready" if grid_update and grid_update['status']=='grid_update_available' and grid_update['refresh_allowed'] else "already_completed" if existing else "ready",
+                "status": "model_update_ready" if model_update else "grid_update_ready" if grid_update and grid_update['status']=='grid_update_available' and grid_update['refresh_allowed'] else "already_completed" if existing else "ready",
                 "context": context,
                 "folder": str(existing) if existing else None,
                 "grid_update": grid_update,
+                "race_time_model": expected_model,
             }
         elif args.post_race_only:
             from portable_app.instance_lock import workspace_lock
@@ -112,7 +119,16 @@ def main() -> int:
                 overtaking_difficulty=args.overtaking_difficulty,
                 discord_enabled=args.discord,
                 post_race_enabled=args.post_race,
+                retry_fia_roster=bool(fia and fia.get('waiting_for_roster',0)),
             )
+        if not args.check_only and not args.post_race_only:
+            try:
+                from scripts.fantasy_prelock import deadline_tick
+                result['fantasy_deadline'] = deadline_tick(root, root)
+            except Exception as exc:
+                result['fantasy_deadline'] = {'status': 'error', 'error_type': type(exc).__name__}
+        if result.get('fia_roster_retry') is not None:
+            fia = result.pop('fia_roster_retry')
         if fantasy is not None:
             result['fantasy_collection'] = fantasy
         if weekend is not None:

@@ -114,6 +114,9 @@ def test_grid_sampling_only_for_estimated_grids() -> None:
 
 def test_sprint_simulation_and_fantasy_points() -> None:
     assert sprint_laps(56) == 19 and sprint_laps(71) == 24
+    assert sprint_laps(54, lap_length_metres=5412) == 19
+    assert sprint_laps(78, lap_length_metres=3337) == 30
+    assert sprint_laps(59, lap_length_metres=5000) == 21
     sprints = simulate_sprints(_features(), n_sims=1500, seed=5)
     assert len(sprints) == 1500 * 6 and sprints.sprint_points.max() == 8
     assert (sprints.groupby('sim_id').sprint_position.apply(sorted).map(tuple) == tuple(range(1, 7))).all()

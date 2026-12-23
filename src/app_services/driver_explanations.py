@@ -161,7 +161,13 @@ def build_driver_explanations(folder: Path) -> pd.DataFrame:
             grid_reason += ' Pole avoids the modelled grid penalty.'
         risk = get('dnf_chance')
         risk_text = f'Modelled retirement risk {risk:.1%}.' if risk is not None and 0 <= risk <= 1 else 'Retirement risk unavailable.'
+        from src.model_config import Q_RACE_TIME_MODEL
+        race_time_model = record.get('race_time_model', 'legacy')
+        if race_time_model == Q_RACE_TIME_MODEL:
+            long_run = ('Direct tyre-wear and derived long-run race-time losses disabled. '
+                        'Strategy terms and degradation noise retained.')
         rows.append({'Driver': record['Driver'], 'win_chance': get('win_chance'),
+                     'race_time_model': race_time_model,
                      'pace_rank': number(record['pace_rank']), 'baseline_rank': number(baseline_rank),
                      'session_rank': number(current_rank), 'current_pace_share': share,
                      'pace_explanation': ' '.join(why), 'grid_explanation': grid_reason,

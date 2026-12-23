@@ -39,6 +39,22 @@ def test_preview_uses_timezone_offsets_not_raw_text_sorting(tmp_path):
     assert result['rows'][0]['event']=='Later'
 
 
+def test_unverified_grid_warns_without_hiding_the_document_preview(tmp_path):
+    from tests.test_fia_sync import row as grid_row, complete_grid
+    from src.data_sources.fia_documents import merge_fia_document_rows
+    path=tmp_path/'fia.csv'
+    blocked=merge_fia_document_rows(complete_grid(),[grid_row(doc_number='Doc 21',status='review_required',
+        published_at='01.03.25 12:30 CET',first_seen_at_utc='2025-03-01T11:31:00Z',pdf_sha256='new',extraction_version='fia_v2')])
+    blocked.to_csv(path,index=False)
+    result=data_preview({'data':{'fia_document_index_path':str(path)}},'fia_document_index')
+    assert result['source']['status']=='warning'
+    assert 'awaiting verification' in result['source']['message'] and result['rows']
+    complete_grid().to_csv(path,index=False)
+    recovered=data_preview({'data':{'fia_document_index_path':str(path)}},'fia_document_index')
+    assert recovered['source']['status']=='valid'
+    assert 'verified starting grid for 2 drivers' in recovered['source']['message']
+
+
 def test_sync_merges_pc_updates_preserves_local_rows_and_backup_and_source(tmp_path):
     local,pc=tmp_path/'desktop',tmp_path/'pc'
     target,source=local/RELATIVE_INDEX,pc/RELATIVE_INDEX

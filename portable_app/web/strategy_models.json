@@ -1,0 +1,781 @@
+{
+  "direct": {
+    "event": "United States Grand Prix",
+    "round": 18,
+    "drivers": [
+      {
+        "code": "COL",
+        "price": 8.8,
+        "points": 4.428777707359279
+      },
+      {
+        "code": "GAS",
+        "price": 10.2,
+        "points": 6.150971351074265
+      },
+      {
+        "code": "ALO",
+        "price": 5.4,
+        "points": -0.17694893688175573
+      },
+      {
+        "code": "STR",
+        "price": 3.0,
+        "points": -5.6247618363250425
+      },
+      {
+        "code": "BOR",
+        "price": 7.0,
+        "points": -0.8896143903216236
+      },
+      {
+        "code": "HUL",
+        "price": 6.6,
+        "points": 2.287206812650199
+      },
+      {
+        "code": "BOT",
+        "price": 3.0,
+        "points": -0.1742253879030397
+      },
+      {
+        "code": "PER",
+        "price": 3.6,
+        "points": 0.3486066094497818
+      },
+      {
+        "code": "HAM",
+        "price": 24.4,
+        "points": 17.80756881213766
+      },
+      {
+        "code": "LEC",
+        "price": 24.1,
+        "points": 21.173302415730692
+      },
+      {
+        "code": "BEA",
+        "price": 6.4,
+        "points": 0.8545812556989248
+      },
+      {
+        "code": "OCO",
+        "price": 9.9,
+        "points": 3.031317718388579
+      },
+      {
+        "code": "NOR",
+        "price": 26.1,
+        "points": 19.844259868526283
+      },
+      {
+        "code": "PIA",
+        "price": 23.4,
+        "points": 16.65249451530657
+      },
+      {
+        "code": "ANT",
+        "price": 27.1,
+        "points": 24.942710367589648
+      },
+      {
+        "code": "RUS",
+        "price": 27.9,
+        "points": 22.89319520199737
+      },
+      {
+        "code": "HAD",
+        "price": 16.3,
+        "points": 12.887109573510797
+      },
+      {
+        "code": "VER",
+        "price": 28.2,
+        "points": 26.96859113973004
+      },
+      {
+        "code": "LAW",
+        "price": 9.9,
+        "points": 8.449195264013307
+      },
+      {
+        "code": "LIN",
+        "price": 10.0,
+        "points": 5.719007849028202
+      },
+      {
+        "code": "ALB",
+        "price": 4.6,
+        "points": -1.2520775696239805
+      },
+      {
+        "code": "SAI",
+        "price": 8.4,
+        "points": 1.5320759936667363
+      }
+    ],
+    "constructors": [
+      {
+        "code": "ALP",
+        "price": 18.8,
+        "points": 21.037761854035548
+      },
+      {
+        "code": "AST",
+        "price": 4.5,
+        "points": -2.8609242808055826
+      },
+      {
+        "code": "AUD",
+        "price": 10.4,
+        "points": 13.083757762622056
+      },
+      {
+        "code": "CAD",
+        "price": 3.0,
+        "points": -0.6707136190395825
+      },
+      {
+        "code": "FER",
+        "price": 28.2,
+        "points": 51.73761187439539
+      },
+      {
+        "code": "HAA",
+        "price": 12.0,
+        "points": 11.994475727889865
+      },
+      {
+        "code": "MCL",
+        "price": 32.4,
+        "points": 50.616185228015475
+      },
+      {
+        "code": "MER",
+        "price": 34.0,
+        "points": 64.52309576854718
+      },
+      {
+        "code": "RED",
+        "price": 32.7,
+        "points": 52.64255442386285
+      },
+      {
+        "code": "VRB",
+        "price": 16.5,
+        "points": 26.90709265650529
+      },
+      {
+        "code": "WIL",
+        "price": 12.6,
+        "points": 8.620042946442357
+      }
+    ]
+  },
+  "tail": [
+    {
+      "event": "Las Vegas Grand Prix",
+      "round": 21,
+      "drivers": [
+        {
+          "code": "COL",
+          "price": 7.8,
+          "points": -2.84
+        },
+        {
+          "code": "GAS",
+          "price": 9.6,
+          "points": -1.36
+        },
+        {
+          "code": "ALO",
+          "price": 5.8,
+          "points": 3.2800000000000002
+        },
+        {
+          "code": "STR",
+          "price": 2.7,
+          "points": -9.0
+        },
+        {
+          "code": "BOR",
+          "price": 5.9,
+          "points": 0.0
+        },
+        {
+          "code": "HUL",
+          "price": 7.5,
+          "points": 12.15
+        },
+        {
+          "code": "BOT",
+          "price": 2.0,
+          "points": -3.0
+        },
+        {
+          "code": "PER",
+          "price": 3.5,
+          "points": 5.9
+        },
+        {
+          "code": "HAM",
+          "price": 24.6,
+          "points": 20.68
+        },
+        {
+          "code": "LEC",
+          "price": 24.5,
+          "points": 27.42
+        },
+        {
+          "code": "BEA",
+          "price": 7.2,
+          "points": 6.48
+        },
+        {
+          "code": "OCO",
+          "price": 10.3,
+          "points": 9.38
+        },
+        {
+          "code": "NOR",
+          "price": 26.0,
+          "points": 8.22
+        },
+        {
+          "code": "PIA",
+          "price": 23.2,
+          "points": 10.879999999999999
+        },
+        {
+          "code": "ANT",
+          "price": 27.2,
+          "points": 28.22
+        },
+        {
+          "code": "RUS",
+          "price": 27.8,
+          "points": 24.78
+        },
+        {
+          "code": "HAD",
+          "price": 16.4,
+          "points": 21.075
+        },
+        {
+          "code": "VER",
+          "price": 28.6,
+          "points": 45.84
+        },
+        {
+          "code": "LAW",
+          "price": 10.5,
+          "points": 7.78
+        },
+        {
+          "code": "LIN",
+          "price": 10.3,
+          "points": 12.5
+        },
+        {
+          "code": "ALB",
+          "price": 3.3,
+          "points": -7.88
+        },
+        {
+          "code": "SAI",
+          "price": 8.8,
+          "points": 9.28
+        }
+      ],
+      "constructors": [
+        {
+          "code": "ALP",
+          "price": 18.8,
+          "points": 3.7600000000000002
+        },
+        {
+          "code": "AST",
+          "price": 4.3,
+          "points": -2.3
+        },
+        {
+          "code": "AUD",
+          "price": 10.9,
+          "points": 16.85
+        },
+        {
+          "code": "CAD",
+          "price": 2.3,
+          "points": 1.25
+        },
+        {
+          "code": "FER",
+          "price": 29.2,
+          "points": 53.44
+        },
+        {
+          "code": "HAA",
+          "price": 13.1,
+          "points": 17.8
+        },
+        {
+          "code": "MCL",
+          "price": 32.9,
+          "points": 20.88
+        },
+        {
+          "code": "MER",
+          "price": 34.5,
+          "points": 60.8
+        },
+        {
+          "code": "RED",
+          "price": 33.4,
+          "points": 70.54
+        },
+        {
+          "code": "VRB",
+          "price": 17.6,
+          "points": 28.5
+        },
+        {
+          "code": "WIL",
+          "price": 12.4,
+          "points": 7.52
+        }
+      ]
+    },
+    {
+      "event": "Qatar Grand Prix",
+      "round": 22,
+      "drivers": [
+        {
+          "code": "COL",
+          "price": 7.5,
+          "points": -1.64
+        },
+        {
+          "code": "GAS",
+          "price": 9.4,
+          "points": -1.56
+        },
+        {
+          "code": "ALO",
+          "price": 5.6,
+          "points": 5.48
+        },
+        {
+          "code": "STR",
+          "price": 2.4,
+          "points": -4.2
+        },
+        {
+          "code": "BOR",
+          "price": 5.7,
+          "points": 0.0
+        },
+        {
+          "code": "HUL",
+          "price": 7.7,
+          "points": 12.15
+        },
+        {
+          "code": "BOT",
+          "price": 1.7,
+          "points": -3.0
+        },
+        {
+          "code": "PER",
+          "price": 3.3,
+          "points": 5.9
+        },
+        {
+          "code": "HAM",
+          "price": 24.6,
+          "points": 18.88
+        },
+        {
+          "code": "LEC",
+          "price": 24.5,
+          "points": 24.62
+        },
+        {
+          "code": "BEA",
+          "price": 7.2,
+          "points": 0.8800000000000001
+        },
+        {
+          "code": "OCO",
+          "price": 10.2,
+          "points": 8.58
+        },
+        {
+          "code": "NOR",
+          "price": 25.9,
+          "points": 14.02
+        },
+        {
+          "code": "PIA",
+          "price": 23.2,
+          "points": 21.28
+        },
+        {
+          "code": "ANT",
+          "price": 27.3,
+          "points": 25.22
+        },
+        {
+          "code": "RUS",
+          "price": 27.8,
+          "points": 21.78
+        },
+        {
+          "code": "HAD",
+          "price": 16.4,
+          "points": 21.075
+        },
+        {
+          "code": "VER",
+          "price": 28.6,
+          "points": 43.84
+        },
+        {
+          "code": "LAW",
+          "price": 10.4,
+          "points": 9.38
+        },
+        {
+          "code": "LIN",
+          "price": 10.2,
+          "points": 12.5
+        },
+        {
+          "code": "ALB",
+          "price": 3.0,
+          "points": -3.68
+        },
+        {
+          "code": "SAI",
+          "price": 8.7,
+          "points": 11.08
+        }
+      ],
+      "constructors": [
+        {
+          "code": "ALP",
+          "price": 19.0,
+          "points": 4.76
+        },
+        {
+          "code": "AST",
+          "price": 4.2,
+          "points": 4.1
+        },
+        {
+          "code": "AUD",
+          "price": 11.0,
+          "points": 16.85
+        },
+        {
+          "code": "CAD",
+          "price": 2.3,
+          "points": 1.25
+        },
+        {
+          "code": "FER",
+          "price": 29.4,
+          "points": 48.84
+        },
+        {
+          "code": "HAA",
+          "price": 13.3,
+          "points": 11.6
+        },
+        {
+          "code": "MCL",
+          "price": 33.0,
+          "points": 44.08
+        },
+        {
+          "code": "MER",
+          "price": 34.7,
+          "points": 54.2
+        },
+        {
+          "code": "RED",
+          "price": 33.7,
+          "points": 64.14
+        },
+        {
+          "code": "VRB",
+          "price": 17.7,
+          "points": 24.9
+        },
+        {
+          "code": "WIL",
+          "price": 12.4,
+          "points": 12.92
+        }
+      ]
+    },
+    {
+      "event": "Abu Dhabi Grand Prix",
+      "round": 23,
+      "drivers": [
+        {
+          "code": "COL",
+          "price": 7.5,
+          "points": -2.84
+        },
+        {
+          "code": "GAS",
+          "price": 9.4,
+          "points": -0.36000000000000015
+        },
+        {
+          "code": "ALO",
+          "price": 5.6,
+          "points": 6.28
+        },
+        {
+          "code": "STR",
+          "price": 2.4,
+          "points": -1.0
+        },
+        {
+          "code": "BOR",
+          "price": 5.7,
+          "points": 0.0
+        },
+        {
+          "code": "HUL",
+          "price": 7.7,
+          "points": 12.15
+        },
+        {
+          "code": "BOT",
+          "price": 1.7,
+          "points": -3.0
+        },
+        {
+          "code": "PER",
+          "price": 3.3,
+          "points": 5.9
+        },
+        {
+          "code": "HAM",
+          "price": 24.6,
+          "points": 22.68
+        },
+        {
+          "code": "LEC",
+          "price": 24.5,
+          "points": 29.82
+        },
+        {
+          "code": "BEA",
+          "price": 7.2,
+          "points": 5.68
+        },
+        {
+          "code": "OCO",
+          "price": 10.2,
+          "points": 11.78
+        },
+        {
+          "code": "NOR",
+          "price": 25.9,
+          "points": 16.02
+        },
+        {
+          "code": "PIA",
+          "price": 23.2,
+          "points": 19.28
+        },
+        {
+          "code": "ANT",
+          "price": 27.3,
+          "points": 22.82
+        },
+        {
+          "code": "RUS",
+          "price": 27.8,
+          "points": 22.78
+        },
+        {
+          "code": "HAD",
+          "price": 16.4,
+          "points": 21.075
+        },
+        {
+          "code": "VER",
+          "price": 28.6,
+          "points": 43.84
+        },
+        {
+          "code": "LAW",
+          "price": 10.4,
+          "points": 8.18
+        },
+        {
+          "code": "LIN",
+          "price": 10.2,
+          "points": 12.5
+        },
+        {
+          "code": "ALB",
+          "price": 3.0,
+          "points": -2.48
+        },
+        {
+          "code": "SAI",
+          "price": 8.7,
+          "points": 6.68
+        }
+      ],
+      "constructors": [
+        {
+          "code": "ALP",
+          "price": 19.0,
+          "points": 3.96
+        },
+        {
+          "code": "AST",
+          "price": 4.2,
+          "points": 8.7
+        },
+        {
+          "code": "AUD",
+          "price": 11.0,
+          "points": 16.85
+        },
+        {
+          "code": "CAD",
+          "price": 2.3,
+          "points": 1.25
+        },
+        {
+          "code": "FER",
+          "price": 29.4,
+          "points": 60.44
+        },
+        {
+          "code": "HAA",
+          "price": 13.3,
+          "points": 19.8
+        },
+        {
+          "code": "MCL",
+          "price": 33.0,
+          "points": 43.08
+        },
+        {
+          "code": "MER",
+          "price": 34.7,
+          "points": 52.4
+        },
+        {
+          "code": "RED",
+          "price": 33.7,
+          "points": 63.94
+        },
+        {
+          "code": "VRB",
+          "price": 17.7,
+          "points": 23.7
+        },
+        {
+          "code": "WIL",
+          "price": 12.4,
+          "points": 10.52
+        }
+      ]
+    }
+  ],
+  "sprints": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "readiness": {
+    "rounds": 24,
+    "sprints": 10,
+    "drivers": 22,
+    "teams": 11,
+    "opener": "Bahrain Grand Prix \u00b7 2027-03-12 to 2027-03-14",
+    "season": 2027,
+    "checked_at": "2026-12-17T07:41:00.568879+00:00",
+    "checks": [
+      {
+        "name": "Scoring season matches",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      },
+      {
+        "name": "Fantasy calendar matches",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      },
+      {
+        "name": "Lock open",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      },
+      {
+        "name": "Schedule bound to capture",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      },
+      {
+        "name": "Entrants",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      },
+      {
+        "name": "Prices",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      },
+      {
+        "name": "Recent quote",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      },
+      {
+        "name": "Saved team",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      },
+      {
+        "name": "Eligible forecast",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      },
+      {
+        "name": "Final capture window",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      },
+      {
+        "name": "Routed runtime verified",
+        "passed": true,
+        "detail": "Verified at audit"
+      },
+      {
+        "name": "Routed timetable present",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      },
+      {
+        "name": "Routed prelock present",
+        "passed": false,
+        "detail": "Outstanding at audit"
+      }
+    ],
+    "message": "Archived audit only. Scoring year 2026, 0 Fantasy rounds and 0 active market assets at audit. No activation."
+  }
+}

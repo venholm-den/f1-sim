@@ -49,7 +49,8 @@ def load_archive(workspace, years):
             if 'TrackStatus' in laps:
                 laps['TrackStatus'] = laps.TrackStatus.astype(str).str.removesuffix('.0')
             # Some grid feature fallbacks expect FastF1 timedelta columns.
-            laps['LapTime'] = pd.to_timedelta(laps.LapTimeSeconds, unit='s')
+            # Convert observed times only. Missing laps retain NaT by index alignment.
+            laps['LapTime'] = pd.to_timedelta(laps.LapTimeSeconds.dropna(), unit='s')
             if code == 'Q':
                 ranks = pd.to_numeric(results.Position, errors='coerce')
                 valid = (not results.Abbreviation.isna().any() and not results.Abbreviation.duplicated().any()

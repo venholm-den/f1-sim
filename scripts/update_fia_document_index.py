@@ -11,7 +11,6 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.data_sources.fia_documents import (  # noqa: E402
     FIA_DOCUMENT_INDEX_PATH,
-    fia_f1_documents_url,
     update_fia_document_index,
 )
 
@@ -54,11 +53,10 @@ def main() -> int:
     parser.add_argument("--timeout", type=int, default=30, help="HTTP timeout seconds.")
     args = parser.parse_args()
 
-    season_url = args.season_url or fia_f1_documents_url(args.year)
     result = update_fia_document_index(
         year=args.year,
         path=args.index_path,
-        season_url=season_url,
+        season_url=args.season_url or None,
         event=args.event or None,
         enrich_pdfs=args.enrich_pdfs,
         driver_map_path=args.driver_map or None,

@@ -902,9 +902,20 @@ class PortableWebApi:
         from src.app_services.session_replay import sessions
         return sessions(self._jobs.root)
 
+    def replay_mcl39(self):
+        """Read the bundled model for file:// WebView2 without enabling file fetch."""
+        import base64
+        from src.app_services.app_paths import resource_path
+        model = resource_path(Path("portable_app") / "web" / "mcl39.glb")
+        return base64.b64encode(model.read_bytes()).decode("ascii")
+
     def replay_load(self, session_id):
         from src.app_services.session_replay import replay
-        return replay(self._jobs.root, session_id)
+        return replay(self._jobs.root, session_id, step=0.5)
+
+    def replay_radio(self, session_id):
+        from src.app_services.replay_radio import recordings
+        return recordings(self._jobs.root, session_id)
 
     def replay_lap(self, session_id, driver, lap):
         from src.app_services.session_replay import lap_telemetry
@@ -1186,6 +1197,20 @@ class PortableWebApi:
         pc = Path(self.ui_preferences['pc_workspace'] or DEFAULT_PC_WORKSPACE)
         return pc if pc.is_dir() else self._jobs.root
 
+    def research_state(self):
+        from src.research_lab.prelock import audit_prelock
+        workspace = self._jobs.root
+        market_workspace = self._fantasy_workspace()
+        payload = {'experiments': [], 'reports': [], 'cohorts': []}
+        for root in dict.fromkeys((workspace, market_workspace)):
+            path = root / 'outputs' / 'research_lab' / 'dashboard.json'
+            if path.is_file():
+                payload = json.loads(path.read_text(encoding='utf-8'))
+                if payload.get('schema_version') != 1:
+                    raise ValueError('Publish the Research Lab dashboard with the current research CLI.')
+                break
+        return {**payload, 'prelock': audit_prelock(workspace, market_workspace)}
+
     def fantasy_state(self, year=None):
         from src.fantasy_market import history, FIRST_SEASON, archive_root
         root = self._fantasy_workspace()
@@ -1231,7 +1256,7 @@ class PortableWebApi:
         return {'running': True}
 
     def fantasy_team(self, settings_payload=None, budget=None, boost=True, include=None, exclude=None,
-                     current=None, bank=None, free_transfers=None):
+                     current=None, bank=None, free_transfers=None, held_boost=None):
         """Best legal teams for the selected run at the latest official prices.
 
         With the user's current team, picks are planned transfers: changes past
@@ -1244,13 +1269,19 @@ class PortableWebApi:
         settings = settings_from_payload(settings_payload or {}, self.default_settings)
         folder = Path(settings.output_dir)
         summary = read_output_table(folder, 'simulation_summary.csv', max_rows=None)
-        if folder.resolve().name == 'source' and (folder.parent / 'frozen/simulation_summary.csv').is_file():
+        frozen = folder.resolve().name == 'source' and (folder.parent / 'frozen/manifest.json').is_file()
+        constructor_dir = folder
+        if frozen:
+            from src.app_services.beta import verified_snapshot
+            manifest = verified_snapshot(folder.parent)
             summary = read_output_table(folder.parent / 'frozen', 'simulation_summary.csv', max_rows=None)
+            if 'fantasy_constructor_summary.csv' in manifest['files']:
+                constructor_dir = folder.parent / 'frozen'
         if summary.empty or 'avg_fantasy_points' not in summary:
             raise ValueError('This run has no Fantasy projections. Run a forecast first.')
         notes = []
         raw = read_output_table(folder, 'raw_fantasy_results.csv', max_rows=None)
-        constructors = read_output_table(folder, 'fantasy_constructor_summary.csv', max_rows=None)
+        constructors = read_output_table(constructor_dir, 'fantasy_constructor_summary.csv', max_rows=None)
         if constructors.empty and not raw.empty and 'dotd_points' in raw:
             constructors = constructor_fantasy_summary(raw)
         if constructors.empty:
@@ -1263,15 +1294,35 @@ class PortableWebApi:
         if 'avg_overtake_points' not in summary:
             notes.append('This run was scored with the old Fantasy table; re-run it for the verified rules.')
 
-        rows, _, _ = history(self._fantasy_workspace())
-        market = [r for r in rows if r['source'] == 'official' and r['is_active'].lower() in {'true', '1'}]
+        from src.app_services.fantasy_decisions import _complete_market, _week_rows, _weekend
+        from src.fantasy_market import MARKET_REFRESH_INTERVAL, instant, utc_now
+        workspace = self._fantasy_workspace()
+        rows, _, _ = history(workspace)
+        now = utc_now()
+        weekend = _weekend(workspace, now)
+        market = [r for r in rows if r['source'] == 'official' and r['is_active'].lower() in {'true', '1'}
+                  and instant(r['captured_at']) and instant(r['captured_at']) <= now]
+        if frozen:
+            context = manifest['context']
+            event = {'season': context['year'], 'round': context['round'], 'event': context['event']}
+            market = _week_rows(market, event)
+            if not market:
+                raise ValueError('No official prices match the season and event of this forecast.')
+        else:
+            event = None
         if not market:
             raise ValueError('No official Fantasy prices archived yet. Refresh the weekly archive first.')
         latest = max((int(r['season']), int(r['round']), r['captured_at']) for r in market)
         market = [r for r in market if (int(r['season']), int(r['round']), r['captured_at']) == latest]
         drivers, teams, missing = market_assets(market, summary, constructors)
-        if missing:
-            notes.append('No current price for ' + ', '.join(missing) + '; left out.')
+        if missing or not _complete_market(drivers, teams, market):
+            raise ValueError('Forecast and market rosters differ. Refresh prices and forecasts.')
+        # The picker also accepts arbitrary local scenarios. Only the verified comparison
+        # can be saved as a pre-lock recommendation.
+        current_event = bool(event and weekend and weekend['open']
+                             and all(weekend[key] == value for key, value in event.items()))
+        if current_event and now - instant(latest[2]) >= MARKET_REFRESH_INTERVAL:
+            notes.append('Stale prices. Refresh the official market before making decisions.')
         rules = FANTASY_SCORING['team']
         current = [str(code).strip().upper() for code in (current or []) if str(code).strip()]
         plan = dict(current=current, bank=bank, free_transfers=free_transfers)
@@ -1282,6 +1333,18 @@ class PortableWebApi:
             # The current team as it stands, for the "is a change worth it" comparison.
             stay = pick_teams(drivers, teams, budget=float('inf'), boost=bool(boost),
                               include=current, top=1, current=current)[0]
+            if boost and held_boost:
+                held = str(held_boost).strip().upper()
+                if held not in {driver['code'] for driver in stay['drivers']}:
+                    raise ValueError('The current boost must be a driver on your held team.')
+                stay['boost'] = held
+                for driver in stay['drivers']:
+                    driver['boosted'] = driver['code'] == held
+                stay['expected_points'] = round(sum(
+                    d['points'] * (rules['boost_multiplier'] if d['boosted'] else 1) for d in stay['drivers']
+                ) + sum(t['points'] for t in stay['constructors']), 2)
+            elif boost:
+                notes.append(f"Current boost was not specified. Assuming {stay['boost']} for Keep.")
             stay['budget_left'] = round(float(bank or 0.0), 2)
             if budget is None:
                 budget = stay['cost'] + float(bank or 0.0)
@@ -1292,10 +1355,75 @@ class PortableWebApi:
             for team in picks + ([stay] if stay else []):
                 team['range'] = team_distribution(team, raw, sims,
                                                   rules['boost_multiplier'] if boost else 1.0)
-        return {'teams': picks, 'current': stay, 'drivers': drivers, 'constructors': teams, 'notes': notes,
+        return {'scenario_only': True, 'current_event': current_event, 'teams': picks, 'current': stay, 'drivers': drivers, 'constructors': teams, 'notes': notes,
                 'budget': float(rules['budget'] if budget is None else budget),
                 'rules': rules, 'market': {'season': latest[0], 'round': latest[1],
                                            'event': market[0]['event'], 'captured_at': latest[2]}}
+
+    @staticmethod
+    def _fantasy_plan_settings(plan):
+        from src.app_services.fantasy_decisions import TEAM_SLOTS
+        from src.fantasy_market import number
+        from src.model_config import FANTASY_SCORING
+
+        rules = FANTASY_SCORING['team']
+        bank = number(plan.get('bank'))
+        budget = number(plan.get('budget'))
+        free = number(plan.get('free_transfers'))
+        if (bank is None or bank < 0 or (budget is not None and budget <= 0)
+                or (free is not None and (free < 0 or not free.is_integer()))):
+            raise ValueError('Enter a valid budget, bank and whole number of free transfers.')
+        settings = {key: sorted(str(code).strip().upper() for code in plan.get(key, []))
+                    for key in ('current', 'include', 'exclude')}
+        settings.update(bank=bank, budget=rules['budget'] if budget is None else budget,
+                        free_transfers=rules['free_transfers'] if free is None else int(free),
+                        boost=bool(plan.get('boost')), held_boost=str(plan.get('held_boost') or '').strip().upper())
+        if plan.get('team_slot') in TEAM_SLOTS:
+            settings['team_slot'] = plan['team_slot']
+        return settings
+
+    def fantasy_decision(self, plan, save_token=None):
+        from src.app_services.fantasy_decisions import comparison
+
+        settings = self._fantasy_plan_settings(plan)
+        return comparison(self._jobs.root, self._fantasy_workspace(), settings, save_token, require_fresh=True)
+
+    def season_comparison(self):
+        from src.app_services.season_comparison import comparison
+
+        return comparison(self._fantasy_workspace())
+
+    def validation_2027(self):
+        from src.app_services.validation_2027 import dashboard
+
+        return dashboard(self._jobs.root, self._fantasy_workspace())
+
+    def fantasy_research(self):
+        from src.app_services.fantasy_strategy import research
+
+        return research()
+
+    def fantasy_readiness(self):
+        from src.app_services.fantasy_strategy import readiness
+
+        return readiness()
+
+    def fantasy_strategy(self, plan, used_chips, mode='current', model='baseline'):
+        from src.app_services.fantasy_strategy import strategy
+
+        settings = self._fantasy_plan_settings(plan) if mode == 'current' else {}
+        return strategy(self._jobs.root, self._fantasy_workspace(), settings, used_chips, mode, model)
+
+    def fantasy_season_evidence(self):
+        from src.app_services.fantasy_decisions import season_evidence
+
+        return season_evidence(self._jobs.root, self._fantasy_workspace())
+
+    def fantasy_starting_team(self, slot=None, plan=None, expected_weekend=None):
+        from src.app_services.fantasy_decisions import starting_team
+
+        settings = self._fantasy_plan_settings(plan) if plan is not None else None
+        return starting_team(self._jobs.root, self._fantasy_workspace(), slot, settings, expected_weekend)
 
     def championship_odds(self, year=None, refresh=False):
         import time

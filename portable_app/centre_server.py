@@ -15,9 +15,11 @@ METHODS = {'lab_state','lab_start','lab_status','lab_results','lab_cancel','lab_
            'workbench_compare','workbench_weather','workbench_history',
            'historical_state','historical_start','historical_preview','historical_export','historical_open',
            'historical_auth_state','historical_auth_start','historical_auth_cancel',
-           'replay_sessions','replay_load','replay_lap','weekend_schedule','accuracy_state','archive_replay_start','driver_intel',
+           'replay_sessions','replay_load','replay_lap','replay_radio','weekend_schedule','accuracy_state','archive_replay_start','driver_intel',
            'training_state','training_start', 'automation_state','automation_load','automation_preferences',
-           'fantasy_state','fantasy_refresh','fantasy_open','championship_odds','fantasy_team'}
+           'fantasy_state','fantasy_refresh','fantasy_open','championship_odds','fantasy_team','fantasy_decision','fantasy_starting_team',
+           'fantasy_season_evidence','fantasy_strategy','fantasy_readiness','fantasy_research','season_comparison','validation_2027',
+           'research_state'}
 
 
 def make_server(api, assets: Path, port=0):
@@ -53,10 +55,10 @@ def make_server(api, assets: Path, port=0):
             if name.startswith('fonts/') and name.count('/') == 1 and name.endswith('.woff2') and (assets/name).is_file():
                 # Bundled Barlow faces for the broadcast theme; the app runs offline.
                 self.respond(200,(assets/name).read_bytes(),'font/woff2'); return
-            if '/' in name or name not in {'centre.html','centre.css','centre.js','index.html','app.css','workbench.js','historical.js','training.js','fantasy.js','championship.js','app.js','pc-runs.js','centre-nocturne.css','tyre-strategy.js','tyre-strategy.css','replay.js','replay.css','logo.svg','fonts.css','shell.js','forecast.js','insights.js'}:
+            if '/' in name or name not in {'centre.html','centre.css','centre.js','index.html','app.css','workbench.js','historical.js','training.js','fantasy.js','season-comparison.js','season-comparison.css','championship.js','app.js','pc-runs.js','centre-nocturne.css','tyre-strategy.js','tyre-strategy.css','replay.js','replay.css','theatre.js','circuit.js','theatre-model.js','theatre-gltf.js','mcl39.glb','three.min.js','logo.svg','fonts.css','shell.js','forecast.js','comparison.js','insights.js','research.js','research.css'}:
                 self.respond(404,b'{}'); return
             path = assets/name
-            types = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}
+            types = {'.glb':'model/gltf-binary','.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}
             self.respond(200,path.read_bytes(),types[path.suffix])
 
         def do_POST(self):

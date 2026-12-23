@@ -14,6 +14,12 @@ import pandas as pd
 import requests
 
 
+_GRID_PLACE_WORDS = {
+    'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
+    'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
+}
+
+
 def normalise(value):
     cleaned = re.sub(r'[^A-Z0-9 ]', '', unicodedata.normalize('NFKD', str(value)).encode('ascii', 'ignore').decode().upper())
     return ' '.join(cleaned.split())
@@ -48,6 +54,19 @@ def identify(name, roster):
     return matches[0]
 
 
+def explicit_decision_text(document):
+    """Return the sanction field only; narrative reasons are not decisions."""
+    text = '\n'.join(page['text'] for page in document['pages'])
+    match = re.search(r'^\s*Decision\s*:?\s*(.+?)(?=^\s*Reasons?\b|\Z)',text,re.I|re.M|re.S)
+    return ' '.join(match.group(1).split()) if match else ''
+
+
+def starting_grid_document(title, session):
+    title = str(title).casefold()
+    return ('starting grid' in title and ((session == 'R' and 'sprint' not in title)
+            or (session == 'S' and 'sprint' in title and 'qualifying' not in title and 'shootout' not in title)))
+
+
 def grid_penalty_records(document, row, roster):
     """Extract sanctions from explicit decision fields or official grid footnotes.
 
@@ -77,13 +96,20 @@ def grid_penalty_records(document, row, roster):
         elif re.search(r'(?:back|rear)\s+of\s+(?:the\s+)?(?:starting\s+)?grid',clean,re.I):
             kind,places = 'back_of_grid',None
         else:
-            found = re.search(r'(\d+)\s*(?:[-–]\s*)?(?:place(?:s)?\s+(?:starting\s+)?grid\s+penalt(?:y|ies)|grid\s+(?:positions?|places?))',clean,re.I)
+            # Stewards also write "one grid position". Match number words
+            # only beside an explicit grid sanction, never penalty points.
+            units = r'\s*(?:[-–]\s*)?(?:place(?:s)?\s+(?:starting\s+)?grid\s+penalt(?:y|ies)|grid\s+(?:positions?|places?))\b'
+            found = re.search(r'\b(\d+)' + units,clean,re.I)
+            if not found:
+                # Require a whole amount: "twenty one" must not become one.
+                found = re.search(r'(?:^|\b(?:drop of|a)\s+)(' + '|'.join(_GRID_PLACE_WORDS) + r')' + units,clean,re.I)
             if not found:
                 return
-            kind,places = 'grid_drop',int(found.group(1))
+            value = found.group(1).lower()
+            kind,places = 'grid_drop',int(value) if value.isdigit() else _GRID_PLACE_WORDS[value]
         # A penalty imposed after a Sprint can apply to the Grand Prix. Its
         # target comes from the decision itself, not the incident's Session field.
-        target = 'S' if re.search(r'\b(?:the|next|for the)\s+sprint\b',clean,re.I) else 'R'
+        target = 'S' if re.search(r'\b(?:the|next)\s+sprint\b',clean,re.I) else 'R'
         explicit_race = bool(re.search(r'\b(?:next\s+race|the\s+race|grand\s+prix|starting grid)\b',clean,re.I))
         if kind != 'no_penalty' and 'starting grid' not in title.lower() and target == 'R' and not explicit_race:
             # A bare numeric "grid penalty" in a decision with no target is
@@ -109,15 +135,17 @@ def grid_penalty_records(document, row, roster):
         return records
     if 'summons' in title.lower():
         return []
-    decision = re.search(r'^\s*Decision\s*:?\s*(.+?)(?=^\s*Reasons?\b|\Z)',text,re.I|re.M|re.S)
+    decision = explicit_decision_text(document)
     if not decision:
+        return []
+    if not re.search(r'\bgrid\b|pit\s*lane|\bno\s+(?:(?:further|additional)\s+)?penalt|\bno\s+further\s+action',decision,re.I):
         return []
     driver = re.search(r'No\s*/\s*Driver\s*:?\s*(\d+)\s*[-–]',text,re.I)
     number = driver.group(1) if driver else None
     title_number = re.search(r'\bCar\s+(\d+)\b',title,re.I)
     if not number or (title_number and title_number.group(1) != number):
         raise ValueError('Decision car identity is missing or contradicts the title.')
-    record(number,decision.group(1),'explicit_stewards_decision')
+    record(number,decision,'explicit_stewards_decision')
     return records
 
 
@@ -137,8 +165,8 @@ def parse_document(document, row, roster):
             'PublishedAtRaw': row['published_at'],
             'PublicationTimePolicy': 'literal_source_timezone; undated excluded from as-of selection'}
     if 'starting grid' in title:
-        if row.get('session') != 'R' or 'sprint' in title:
-            raise ValueError('Sprint/qualifying grids cannot be used as a Grand Prix grid.')
+        if not starting_grid_document(title, row.get('session')):
+            raise ValueError('The starting grid title and target session do not match.')
         found = []
         for page in document['pages']:
             # Full text recovers lines at column boundaries; column text avoids
@@ -159,7 +187,7 @@ def parse_document(document, row, roster):
         # a pit-lane start from a missing grid row or a narrative penalty.
         pit_lane = False
         for line in text.splitlines():
-            if re.fullmatch(r'\s*(?:DRIVERS REQUIRED TO START FROM THE\s+)?PIT\s+LANE\s*', line, re.I):
+            if re.fullmatch(r'\s*(?:DRIVERS? REQUIRED TO START FROM THE\s+)?PIT\s+LANE\s*', line, re.I):
                 pit_lane = True
                 continue
             if pit_lane and re.search(r'^\s*\*?\s*(?:PENALTIES|NOTES)\b',line,re.I):

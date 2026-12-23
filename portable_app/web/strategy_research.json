@@ -1,0 +1,301 @@
+{
+  "event": "United States Grand Prix",
+  "round": 18,
+  "form": {
+    "drivers": {
+      "COL": {
+        "price": 8.8,
+        "direct": 4.428777707359279,
+        "points": -2.2399999999999998
+      },
+      "GAS": {
+        "price": 10.2,
+        "direct": 6.150971351074265,
+        "points": -1.7600000000000002
+      },
+      "ALO": {
+        "price": 5.4,
+        "direct": -0.17694893688175573,
+        "points": 3.68
+      },
+      "STR": {
+        "price": 3.0,
+        "direct": -5.6247618363250425,
+        "points": -2.2
+      },
+      "BOR": {
+        "price": 7.0,
+        "direct": -0.8896143903216236,
+        "points": 0.0
+      },
+      "HUL": {
+        "price": 6.6,
+        "direct": 2.287206812650199,
+        "points": 12.15
+      },
+      "BOT": {
+        "price": 3.0,
+        "direct": -0.1742253879030397,
+        "points": -3.0
+      },
+      "PER": {
+        "price": 3.6,
+        "direct": 0.3486066094497818,
+        "points": 5.9
+      },
+      "HAM": {
+        "price": 24.4,
+        "direct": 17.80756881213766,
+        "points": 21.28
+      },
+      "LEC": {
+        "price": 24.1,
+        "direct": 21.173302415730692,
+        "points": 30.22
+      },
+      "BEA": {
+        "price": 6.4,
+        "direct": 0.8545812556989248,
+        "points": 6.08
+      },
+      "OCO": {
+        "price": 9.9,
+        "direct": 3.031317718388579,
+        "points": 8.98
+      },
+      "NOR": {
+        "price": 26.1,
+        "direct": 19.844259868526283,
+        "points": 16.02
+      },
+      "PIA": {
+        "price": 23.4,
+        "direct": 16.65249451530657,
+        "points": 17.08
+      },
+      "ANT": {
+        "price": 27.1,
+        "direct": 24.942710367589648,
+        "points": 25.02
+      },
+      "RUS": {
+        "price": 27.9,
+        "direct": 22.89319520199737,
+        "points": 21.38
+      },
+      "HAD": {
+        "price": 16.3,
+        "direct": 12.887109573510797,
+        "points": 21.075
+      },
+      "VER": {
+        "price": 28.2,
+        "direct": 26.96859113973004,
+        "points": 41.64
+      },
+      "LAW": {
+        "price": 9.9,
+        "direct": 8.449195264013307,
+        "points": 8.98
+      },
+      "LIN": {
+        "price": 10.0,
+        "direct": 5.719007849028202,
+        "points": 12.5
+      },
+      "ALB": {
+        "price": 4.6,
+        "direct": -1.2520775696239805,
+        "points": -2.08
+      },
+      "SAI": {
+        "price": 8.4,
+        "direct": 1.5320759936667363,
+        "points": 3.08
+      }
+    },
+    "constructors": {
+      "ALP": {
+        "price": 18.8,
+        "direct": 21.037761854035548,
+        "points": 4.5600000000000005
+      },
+      "AST": {
+        "price": 4.5,
+        "direct": -2.8609242808055826,
+        "points": 4.3
+      },
+      "AUD": {
+        "price": 10.4,
+        "direct": 13.083757762622056,
+        "points": 16.85
+      },
+      "CAD": {
+        "price": 3.0,
+        "direct": -0.6707136190395825,
+        "points": 1.25
+      },
+      "FER": {
+        "price": 28.2,
+        "direct": 51.73761187439539,
+        "points": 56.44
+      },
+      "HAA": {
+        "price": 12.0,
+        "direct": 11.994475727889865,
+        "points": 17.4
+      },
+      "MCL": {
+        "price": 32.4,
+        "direct": 50.616185228015475,
+        "points": 39.88
+      },
+      "MER": {
+        "price": 34.0,
+        "direct": 64.52309576854718,
+        "points": 54.2
+      },
+      "RED": {
+        "price": 32.7,
+        "direct": 52.64255442386285,
+        "points": 65.14
+      },
+      "VRB": {
+        "price": 16.5,
+        "direct": 26.90709265650529,
+        "points": 26.9
+      },
+      "WIL": {
+        "price": 12.6,
+        "direct": 8.620042946442357,
+        "points": 7.12
+      }
+    }
+  },
+  "report": {
+    "message": "Archived comparisons \u00b7 experimental only. No live changes.",
+    "sections": [
+      {
+        "title": "Fantasy \u00b7 three-week planning",
+        "rows": [
+          {
+            "name": "Opening consensus",
+            "value": "15,362 pts",
+            "detail": "2024 4,978 \u00b7 2025 5,206 \u00b7 2026 5,178"
+          },
+          {
+            "name": "Three-week consensus",
+            "value": "15,182 pts",
+            "detail": "2024 4,978 \u00b7 2025 5,052 \u00b7 2026 5,152"
+          },
+          {
+            "name": "50:50 hybrid",
+            "value": "15,125 pts",
+            "detail": "2024 4,682 \u00b7 2025 5,275 \u00b7 2026 5,168"
+          },
+          {
+            "name": "Historical form",
+            "value": "14,787 pts",
+            "detail": "2024 4,736 \u00b7 2025 4,954 \u00b7 2026 5,097"
+          },
+          {
+            "name": "Direct",
+            "value": "14,693 pts",
+            "detail": "2024 4,830 \u00b7 2025 4,731 \u00b7 2026 5,132"
+          }
+        ],
+        "note": "47 of 71 weekends had timed projections. Others used form. Consensus compares moves under both models. The opening rule gained 237 over the hybrid, including 296 in 2024. The example selector changes projections only."
+      },
+      {
+        "title": "Transfers \u00b7 average gain per lock",
+        "rows": [
+          {
+            "name": "Consensus vs Keep",
+            "value": "+23.73 pts",
+            "detail": "95% interval +14.11 to +33.20"
+          },
+          {
+            "name": "Consensus vs Form",
+            "value": "+7.66 pts",
+            "detail": "95% interval -2.43 to +17.05 \u00b7 uncertain advantage"
+          },
+          {
+            "name": "Consensus vs Direct",
+            "value": "+2.34 pts",
+            "detail": "95% interval -5.75 to +10.84 \u00b7 uncertain advantage"
+          }
+        ],
+        "note": "44 matched teams before chips, after fees. Consensus picks the move with the best worst-case gain across Direct and form. Intervals resample weekends."
+      },
+      {
+        "title": "Race \u00b7 early forecasts",
+        "rows": [
+          {
+            "name": "PRE order error",
+            "value": "3.8909",
+            "detail": "34 races \u00b7 simulation 4.2209 \u00b7 95% interval for change -0.5473 to -0.1158"
+          },
+          {
+            "name": "PRE podium Brier",
+            "value": "0.0812",
+            "detail": "34 races \u00b7 simulation 0.0839 \u00b7 95% interval for change -0.0074 to +0.0022"
+          },
+          {
+            "name": "PRE retirement Brier",
+            "value": "0.1176",
+            "detail": "34 races \u00b7 simulation 0.1272 \u00b7 95% interval for change -0.0144 to -0.0053"
+          },
+          {
+            "name": "FP2 order error",
+            "value": "3.6773",
+            "detail": "28 races \u00b7 simulation 4.3968 \u00b7 95% interval for change -0.9825 to -0.4831"
+          },
+          {
+            "name": "FP2 podium Brier",
+            "value": "0.0814",
+            "detail": "28 races \u00b7 simulation 0.0883 \u00b7 95% interval for change -0.0136 to -0.0005"
+          },
+          {
+            "name": "FP2 retirement Brier",
+            "value": "0.1215",
+            "detail": "28 races \u00b7 simulation 0.1326 \u00b7 95% interval for change -0.0177 to -0.0056"
+          }
+        ],
+        "note": "Lower is better. Only FP2 uses practice pace. PRE podium improvement remains uncertain."
+      },
+      {
+        "title": "Qualifying \u00b7 calibrated estimates",
+        "rows": [
+          {
+            "name": "Finish error",
+            "value": "3.1949",
+            "detail": "Simulation 3.4404"
+          },
+          {
+            "name": "Podium Brier",
+            "value": "0.0631",
+            "detail": "Simulation 0.0713"
+          },
+          {
+            "name": "Threshold RPS",
+            "value": "0.0826",
+            "detail": "Simulation 0.0910"
+          },
+          {
+            "name": "Retirement Brier",
+            "value": "0.1196",
+            "detail": "Simulation 0.1292"
+          }
+        ],
+        "note": "37 historical races. Lower is better. Combined probability error rose on three later captures."
+      }
+    ]
+  },
+  "sources": {
+    "early_race/r2/paired.csv": "056eafc5b96c1f1350557c41e4a84164fd1734152643e8b4b8cbbb0a6b4dbfe8",
+    "hybrid_fantasy/r1/assets.csv": "dec0f3593942c1bed491cc7ad498dca00dd0d3002adae2abc0a614ef671e4778",
+    "unified_hybrid/r1/events.csv": "f6ee00cacea7fcde88ac71504c1c6b7f8b81b991059e69334bc3dd5c003c11c0",
+    "matched_transfers/r2/summary.csv": "09a753681a530c127ff1a9f066535cfdfdb1122f76be5d68e9ca0302aaccd5ff",
+    "q_grid_calibration/r4/summary.csv": "4372094a7d272af36629eb35cf5ec9d3eac05d17b0e5c2b881f716988753a4c1"
+  }
+}

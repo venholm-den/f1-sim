@@ -218,3 +218,39 @@ def test_latest_tools_payload_reads_windows_folder_names_and_checks_the_checksum
     (folder / 'raw.json').write_bytes(b'{}')
     with pytest.raises(ValueError, match='checksum'):
         market.latest_tools_payload(tmp_path, 2026)
+
+
+def test_pit_stop_history_excludes_target_before_parsing():
+    payload = json.loads((Path(__file__).parent / 'fixtures' / 'fantasy_tools_2026_sample.json').read_text())
+    entries = payload['seasonResult']['raceResults']
+    first = min(map(int, entries))
+    limited = {'seasonResult': {'raceResults': {str(first): entries[str(first)]}}}
+    drivers, _ = market.scored_archive_records(limited, 2026)
+    team_map = {row['Driver']: row['Team'] for row in drivers}
+    expected = market.expected_pit_stop_points(limited, 2026, team_map)
+    limited['seasonResult']['raceResults'][str(first + 1)] = {'invalid_future_data': True}
+    limited['seasonResult']['raceResults'][str(first + 2)] = {'invalid_future_data': True}
+    assert expected
+    assert market.expected_pit_stop_points(limited, 2026, team_map, before_round=first + 1) == expected
+    assert market.expected_pit_stop_points(limited, 2026, team_map, before_round=first) == {}
+
+
+def test_asof_tools_capture_ignores_current_index_and_later_vintage(tmp_path):
+    root = market.archive_root(tmp_path)
+    manifests = []
+    for day in (10, 11):
+        folder = root / 'captures' / f'202610{day}T090000000000Z_tools_2026_abcdef'
+        folder.mkdir(parents=True)
+        raw = json.dumps({'day': day}).encode()
+        (folder / 'raw.json').write_bytes(raw)
+        m = {'key': 'tools_2026', 'folder': str(folder.relative_to(root)),
+             'captured_at': f'2026-10-{day}T09:00:00+00:00', 'raw_sha256': hashlib.sha256(raw).hexdigest()}
+        (folder / 'manifest.json').write_text(json.dumps(m), encoding='utf-8')
+        manifests.append(m)
+    (root / 'index.json').write_text(json.dumps({'captures': {'tools_2026': manifests[-1]}}))
+    assert market.latest_tools_payload(tmp_path, 2026) == {'day': 11}
+    assert market.latest_tools_payload(tmp_path, 2026, as_of='2026-10-10T10:00:00Z') == {'day': 10}
+    assert market.latest_tools_payload(tmp_path, 2026, as_of='2026-10-10T08:00:00Z') is None
+    (root / manifests[0]['folder'] / 'raw.json').write_bytes(b'{}')
+    with pytest.raises(ValueError, match='checksum'):
+        market.latest_tools_payload(tmp_path, 2026, as_of='2026-10-10T10:00:00Z')

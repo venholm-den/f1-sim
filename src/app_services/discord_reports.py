@@ -119,6 +119,11 @@ def forecast_message(folder: Path) -> dict:
         _field('Highest win chances' if has_win else 'Best expected finishes', '\n'.join(lines)),
         _field('Changes since previous forecast', forecast_changes(folder, manifest, summary)),
     ]
+    from src.performance import saved_race_time_model
+    from src.model_config import Q_RACE_TIME_MODEL
+    if saved_race_time_model(folder) == Q_RACE_TIME_MODEL:
+        fields[0]['value'] += ('\nQ model: direct tyre-wear and derived long-run time losses disabled; '
+                               'strategy terms and degradation noise retained.')
     from src.app_services.driver_explanations import build_driver_explanations, rank_text
     explanations = build_driver_explanations(folder)
     if not explanations.empty and explanations.pace_rank.notna().any():
@@ -169,7 +174,9 @@ def forecast_message(folder: Path) -> dict:
         timestamp = int(datetime.fromisoformat(cutoff.replace('Z', '+00:00')).timestamp())
         fields.append(_field('Data cutoff', f'<t:{timestamp}:f> • <t:{timestamp}:R>'))
     from src.venues import event_display
-    revision = ' • FIA grid update' if context.get('revision_reason') == 'fia_grid_update' else ''
+    revision = {'fia_grid_update':' • FIA grid update',
+                'model_update':' • model update',
+                'fia_grid_and_model_update':' • FIA grid and model update'}.get(context.get('revision_reason'), '')
     embed = {'title': f"{context['year']} {_text(event_display(context))} | {_text(context['session'])} forecast{revision}",
              'description': f"{_text(manifest['category']).capitalize()} snapshot • frozen before sharing.",
              'color': 0x168A88, 'fields': fields,

@@ -34,7 +34,8 @@ from src.reliability import (
     infer_reliability_profile,
     load_team_power_units,
 )
-from src.fantasy import calculate_fantasy_summary, constructor_fantasy_summary, ensure_price_template
+from src.fantasy import (add_constructor_fantasy_points, calculate_fantasy_summary, ensure_price_template,
+                         summarize_constructor_fantasy_points)
 from src.model_config import fantasy_scoring_for_season
 from src.fantasy_charts import make_fantasy_points_chart, make_fantasy_value_chart
 from src.charts import make_probability_chart, make_text_report_image
@@ -724,7 +725,8 @@ def main() -> None:
     pre_fp1_run = is_pre_fp1_session(target_session)
 
     if pre_fp1_run:
-        current_session, metadata = load_pre_fp1_session(year, target_event)
+        current_session, metadata = load_pre_fp1_session(
+            year, target_event, timetable=app_config.run.pre_fp1_timetable)
     elif str(target_event).lower() == "latest":
         current_session, metadata = load_latest_predictor_session(year)
     else:
@@ -767,7 +769,8 @@ def main() -> None:
     for name, path in lap_detail_files.items():
         print(f"- {name}: {path}")
 
-    sprint_weekend = _detect_sprint_weekend(lap_detail_files, output_dir=output_dir)
+    sprint_grid_session = app_config.run.sprint_grid_session
+    sprint_weekend = bool(sprint_grid_session) or _detect_sprint_weekend(lap_detail_files, output_dir=output_dir)
     print(f"- sprint weekend detected: {sprint_weekend}")
 
     tyre_output_files = build_tyre_csv_outputs(
@@ -816,6 +819,8 @@ def main() -> None:
         cutoff=fia_cutoff,
         safe_asof=True,
     )
+    if sprint_grid_session:
+        fia_context['official_grid'] = pd.DataFrame()
     with open(_output_path(output_dir, 'fia_context.json'), 'w', encoding='utf-8') as handle:
         json.dump({'feature_cutoff_utc': fia_cutoff,
                    'policy': 'verified publication and first observation before cutoff; complete single grid version',
@@ -993,6 +998,8 @@ def main() -> None:
         current_session_type=metadata["session"],
         metadata=metadata,
         **({'pace_blend': app_config.model.pace_blend} if app_config.model.pace_blend == 'single_pace_blend_v1' else {}),
+        **({'q_race_time_model': app_config.model.q_race_time_model}
+           if app_config.model.q_race_time_model != 'legacy' and app_config.model.race_engine == 'aggregate_legacy' else {}),
     )
 
     from src.qualifying_features import attach_current_qualifying
@@ -1100,6 +1107,9 @@ def main() -> None:
         retirement_options['team_noise_seconds'] = 3.0
     if app_config.model.grid_sampling_model == 'estimated_grid_v1':
         retirement_options['sample_estimated_grid'] = True
+    from src.model_config import Q_RACE_TIME_MODEL
+    if 'race_time_model' in model_features and model_features.race_time_model.eq(Q_RACE_TIME_MODEL).all():
+        retirement_options['parameter_overrides'] = {'tyre_deg_multiplier': 0.0, 'long_run_penalty_multiplier': 0.0}
     pd.Series({'overtaking_difficulty': overtaking_difficulty,
                'weather_modifiers': weather_summary, **retirement_options}).to_json(
         _output_path(output_dir, 'simulation_inputs.json'), indent=2)
@@ -1115,12 +1125,45 @@ def main() -> None:
     print("- simulation complete")
     sampled_races = sample_races(results)
 
+    sprint_options = None
     if app_config.model.sprint_model == 'sprint_v1':
-        from src.sprint import add_sprints, is_sprint_weekend, simulate_sprints
+        from src.sprint import (FP1_GRID_SOURCE, SQ_GRID_SOURCE, SPRINT_GRID_FILE, add_sprints,
+                                is_sprint_weekend, load_sprint_qualifying_session, official_sprint_grid, simulate_sprints,
+                                sprint_qualifying_grid)
         if is_sprint_weekend(year, metadata["event"], sprint_weekend):
-            sprints = simulate_sprints(model_features, n_sims, random_seed,
-                                       overtaking_difficulty=overtaking_difficulty,
-                                       weather_modifiers=weather_summary)
+            sprint_grid, completed, fallback_reason = None, None, None
+            fia_sprint = official_sprint_grid(fia_context, model_features.Driver, fia_cutoff,
+                                             app_config.run.sprint_fantasy_lock_utc) if sprint_grid_session else None
+            if fia_sprint is None and sprint_grid_session == 'SQ':
+                try:
+                    sq_session = load_sprint_qualifying_session(year, metadata['event'])
+                except Exception as exc:
+                    fallback_reason = f'Sprint Qualifying timing could not be loaded ({type(exc).__name__}).'
+                else:
+                    try:
+                        sprint_grid, completed = sprint_qualifying_grid(sq_session, model_features.Driver, fia_cutoff)
+                    except ValueError as exc:
+                        fallback_reason = str(exc)
+            sprint_options = dict(overtaking_difficulty=overtaking_difficulty,
+                                  weather_modifiers=weather_summary,
+                                  lap_length_metres=metadata['venue'].get('lap_length_metres'),
+                                  sprint_grid=sprint_grid,
+                                  fia_grid=fia_sprint['published_positions'] if fia_sprint else None)
+            sprints = simulate_sprints(model_features, n_sims, random_seed, **sprint_options)
+            if sprint_grid_session:
+                grid_source = SQ_GRID_SOURCE if sprint_grid is not None else FP1_GRID_SOURCE
+                first_sim = sprints[sprints.sim_id.eq(0)]
+                evidence = {
+                    'requested_session': sprint_grid_session, 'grand_prix_session': metadata['session'],
+                    'source': grid_source, 'classification_completed_at_utc': completed,
+                    'feature_cutoff_utc': fia_cutoff, 'fallback_reason': fallback_reason,
+                    **(fia_sprint or {}),
+                    'positions': dict(zip(first_sim.Driver, first_sim.sprint_grid_position)),
+                }
+                grid_source = evidence['source']
+                Path(_output_path(output_dir, SPRINT_GRID_FILE)).write_text(
+                    json.dumps(evidence, indent=2, allow_nan=False), encoding='utf-8')
+                print(f"- Sprint grid: {grid_source}" + (f" ({fallback_reason})" if fallback_reason else ""))
             results = add_sprints(results, sprints)
             print(f"- sprint simulated: {int(sprints.sprint_laps.iloc[0])} laps")
         else:
@@ -1142,13 +1185,29 @@ def main() -> None:
     )
     try:
         from src.fantasy_market import expected_pit_stop_points, latest_tools_payload
-        payload = latest_tools_payload(Path.cwd(), year)
+        target_round = metadata.get('round')
+        payload = (latest_tools_payload(Path.cwd(), year, as_of=fia_cutoff)
+                   if fia_cutoff and target_round else None)
         pit_points = expected_pit_stop_points(
-            payload, year, dict(zip(summary["Driver"], summary["Team"]))) if payload else {}
+            payload, year, dict(zip(summary["Driver"], summary["Team"])),
+            before_round=target_round) if payload else {}
     except (OSError, ValueError, KeyError) as exc:
         print(f"- constructor pit-stop history unavailable: {type(exc).__name__}")
         pit_points = {}
-    constructor_summary = constructor_fantasy_summary(fantasy_results, fantasy_scoring, pit_points)
+    constructor_draws = add_constructor_fantasy_points(fantasy_results, fantasy_scoring, pit_points)
+    constructor_summary = summarize_constructor_fantasy_points(constructor_draws)
+    if app_config.outputs.save_fantasy_draws:
+        from src.fantasy_draws import FANTASY_DRAWS_FILE, save_fantasy_draws
+        save_fantasy_draws(_output_path(output_dir, FANTASY_DRAWS_FILE), fantasy_results, constructor_draws)
+    del constructor_draws
+    if app_config.outputs.save_fantasy_draws and n_sims >= 5000:
+        from src.fantasy_seed_checks import SEED_FILE, seed_projections
+        race_options = dict(overtaking_difficulty=overtaking_difficulty,
+                            weather_modifiers=weather_summary, **retirement_options)
+        checks = seed_projections(model_features, random_seed, n_sims, race_options,
+                                  sprint_options, fantasy_scoring, pit_points)
+        Path(_output_path(output_dir, SEED_FILE)).write_text(
+            json.dumps(checks, allow_nan=False), encoding='utf-8')
 
     summary_path = _output_path(output_dir, "simulation_summary.csv")
     position_matrix_path = _output_path(output_dir, "position_matrix.csv")

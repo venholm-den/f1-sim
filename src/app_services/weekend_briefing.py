@@ -15,6 +15,7 @@ from src.app_services.beta import digest
 from src.app_services.discord_cards import number, render_weekend_card
 from src.app_services.historical_runs import SESSION_CODES
 from src.app_services.simulation_jobs import write_json
+from src.data_sources.f1_timetable import SOURCE as OFFICIAL_TIMETABLE_SOURCE, forecast_schedule
 from src.discord_post import delivery_state, post_files_to_discord, validate_message, validate_webhook_url
 from src.venues import resolve_venue
 
@@ -64,7 +65,9 @@ def select_weekend(schedule, year, now=None):
             'first_session_utc': starts[0].isoformat(), 'due_date': due.isoformat(),
             'sessions': sessions, 'format': 'Sprint' if any(s['code'] == 'S' for s in sessions) else 'Standard',
             'track': resolve_venue(year, event, location=row.get('Location')),
-            'captured_at_utc': now.isoformat(), 'schedule_source': 'FastF1 event schedule (UTC)',
+            'captured_at_utc': now.isoformat(), 'schedule_source': (
+                OFFICIAL_TIMETABLE_SOURCE if row.get('ScheduleSource') == OFFICIAL_TIMETABLE_SOURCE
+                else 'FastF1 event schedule (UTC)'),
             'timezone': 'Europe/London', 'post_hour': POST_HOUR})
     return min(candidates, key=lambda c: c['first_session_utc']) if candidates else None
 
@@ -88,13 +91,12 @@ def saved_briefing(roots, year, event):
 
 
 def upcoming_weekend(root, now=None):
-    import fastf1
     now = _now(now)
     cache = Path(root) / 'data/cache'
     if cache.is_dir():
         enable_cache(str(cache))
     for year in (now.year, now.year + 1):
-        schedule = fastf1.get_event_schedule(year, include_testing=False)
+        schedule = forecast_schedule(year, include_testing=False)
         result = select_weekend(schedule, year, now)
         if result:
             return result

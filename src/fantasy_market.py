@@ -21,6 +21,7 @@ import requests
 OFFICIAL = 'https://fantasy.formula1.com'
 TOOLS = 'https://f1fantasytools.com'
 FIRST_SEASON = 2023
+MARKET_REFRESH_INTERVAL = timedelta(hours=6)
 FIELDS = ['source', 'season', 'round', 'event', 'country', 'race_start',
           'asset_type', 'asset_id', 'code', 'name', 'team', 'is_active',
           'price', 'price_change', 'price_basis', 'actual_points', 'points_status',
@@ -61,7 +62,7 @@ def _read_json(path, default=None):
 
 def _atomic_json(path, value):
     temporary = path.with_suffix('.' + uuid.uuid4().hex + '.tmp')
-    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False), encoding='utf-8')
+    temporary.write_bytes(json.dumps(value, indent=2, ensure_ascii=False).encode('utf-8'))
     os.replace(temporary, path)
 
 
@@ -142,6 +143,38 @@ def official_weekends(payload):
     return groups
 
 
+def fantasy_lock_session(year, sessions):
+    """Identify the archived game lock session, including the 2026 Sprint feed alias."""
+    by_type = {row['SessionType']: row for row in sessions}
+    sprint = {'Sprint', 'Sprint Qualifying', 'Sprint Shootout'} & by_type.keys()
+    if not sprint:
+        return by_type.get('Qualifying')
+    if year == 2026:
+        # The 2026 Fantasy feed labelled the Sprint start "Sprint Qualifying".
+        # Prefer an explicit Sprint row when the feed lists both sessions.
+        return next((by_type[kind] for kind in ('Sprint', 'Sprint Qualifying', 'Sprint Shootout')
+                     if kind in by_type), None)
+    return None
+
+
+def sprint_fantasy_lock(workspace, context):
+    """Read the game lock for this exact Sprint weekend from its Fantasy archive."""
+    year, rnd = int(context['year']), int(context['round'])
+    schedule = _read_json(archive_root(workspace) / 'schedules' / f'{year}.json', {})
+    try:
+        rows = [row for row in official_weekends(schedule).get((year, rnd), [])
+                if row['MeetingName'].casefold() == context['event'].casefold()]
+        if not any(row['SessionType'] in {'Sprint', 'Sprint Qualifying', 'Sprint Shootout'} for row in rows):
+            return None
+        session = fantasy_lock_session(year, rows)
+        race = next((row for row in rows if row['SessionType'] == 'Race'), None)
+        lock = instant(session['SessionStartDateISO8601']) if session else None
+        start = instant(race['SessionStartDateISO8601']) if race else None
+        return lock if lock and start and lock < start else None
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+
+
 def parse_official(payload, weekend, captured_at, url):
     race = next((r for r in weekend if r['SessionType'] == 'Race'), None)
     if race is None:
@@ -173,13 +206,16 @@ def parse_official(payload, weekend, captured_at, url):
     return rows
 
 
-def collect(workspace, years=None, *, force=False, now=None, fetch=None):
+def collect(workspace, years=None, *, force=False, now=None, fetch=None, official_only=False, clock=None):
     """Fetch current feeds every six hours; completed older seasons only once.
 
     A capture is published atomically after parsing succeeds. Failed sources keep
     their last successful capture and retry after one hour. Other sources continue.
     """
-    now = now or utc_now()
+    # Explicit now gives historical fixtures a fixed clock. Live requests timestamp
+    # each response separately so a slow HTTP call cannot cross a lock unnoticed.
+    clock = clock or (utc_now if now is None else lambda: now)
+    now = now or clock()
     requested = sorted(set(int(y) for y in (years or [now.year])))
     if any(y < FIRST_SEASON or y > now.year for y in requested):
         raise ValueError(f'Fantasy history is available from {FIRST_SEASON} through {now.year}.')
@@ -204,12 +240,19 @@ def collect(workspace, years=None, *, force=False, now=None, fetch=None):
             if not force and attempted and now - attempted < timedelta(hours=retry_hours):
                 return False
             captured = instant((previous or {}).get('captured_at'))
-            return force or not captured or (not historical and now - captured >= timedelta(hours=6))
-        def capture(key, url, parser):
+            return force or not captured or (not historical and now - captured >= MARKET_REFRESH_INTERVAL)
+        def capture(key, url, parser, schedule_hash=None):
             try:
+                requested_at = clock()
                 payload = fetch(url)
-                rows = parser(payload, stamp, url)
-                folder = root / 'captures' / (now.strftime('%Y%m%dT%H%M%S%fZ') + '_' + key + '_' + uuid.uuid4().hex[:6])
+                received_at = clock()
+                rows = parser(payload, received_at.isoformat(), url)
+                available = clock()
+                if not requested_at <= received_at <= available:
+                    raise ValueError('Clock moved backwards during collection.')
+                for row in rows:
+                    row['captured_at'] = available.isoformat()
+                folder = root / 'captures' / (available.strftime('%Y%m%dT%H%M%S%fZ') + '_' + key + '_' + uuid.uuid4().hex[:6])
                 folder.mkdir(parents=True)
                 raw = json.dumps(payload, ensure_ascii=False).encode('utf-8')
                 (folder / 'raw.json').write_bytes(raw)
@@ -217,11 +260,14 @@ def collect(workspace, years=None, *, force=False, now=None, fetch=None):
                     writer = csv.DictWriter(stream, fieldnames=FIELDS)
                     writer.writeheader()
                     writer.writerows(rows)
-                manifest = {'key': key, 'source_url': url, 'captured_at': stamp,
+                manifest = {'key': key, 'source_url': url, 'captured_at': available.isoformat(),
+                            'requested_at': requested_at.isoformat(), 'received_at': received_at.isoformat(),
                             'row_count': len(rows), 'raw_sha256': hashlib.sha256(raw).hexdigest(),
                             'rows_sha256': hashlib.sha256((folder / 'rows.csv').read_bytes()).hexdigest(),
                             'folder': str(folder.relative_to(root))}
-                (folder / 'manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
+                if schedule_hash:
+                    manifest['schedule_sha256'] = schedule_hash
+                _atomic_json(folder / 'manifest.json', manifest)
                 captures[key] = manifest
                 attempts[key] = {'at': stamp, 'status': 'ok'}
                 results.append({'key': key, 'status': 'updated', 'rows': len(rows)})
@@ -231,13 +277,15 @@ def collect(workspace, years=None, *, force=False, now=None, fetch=None):
                 results.append({'key': key, 'status': 'error', 'error': type(exc).__name__})
         for year in requested:
             key = f'tools_{year}'
-            if due(key, historical=year < now.year):
+            if not official_only and due(key, historical=year < now.year):
                 capture(key, f'{TOOLS}/api/statistics/{year}',
                         lambda p, at, url, y=year: parse_tools(p, y, at, url))
         if now.year in requested and due(f'official_{now.year}'):
             try:
                 url = f'{OFFICIAL}/feeds/schedule/raceday_en.json'
+                requested_at = clock()
                 schedule = fetch(url)
+                received_at = clock()
                 groups = official_weekends(schedule)
                 # The current gameweek contains current purchasable quotes. Also
                 # collect the last completed week, even if the next has opened.
@@ -245,17 +293,34 @@ def collect(workspace, years=None, *, force=False, now=None, fetch=None):
                            and any(int(r.get('GDIsCurrent', 0)) == 1 for r in w)]
                 completed = [k for k, w in groups.items() if k[0] == now.year
                              and any(r['SessionType'] == 'Race' and int(r['GDStatus']) == 4 for r in w)]
-                targets = set(current + (sorted(completed)[-1:]))
+                # Deadline polls must not needlessly refetch past gameweeks.
+                targets = set(current if official_only else current + sorted(completed)[-1:])
                 if not targets:
                     raise ValueError('Official feed has no current or completed weekend.')
+                folder = root / 'schedules'
+                revisions = folder / 'revisions' / str(now.year)
+                revisions.mkdir(parents=True, exist_ok=True)
+                schedule_bytes = json.dumps(schedule, indent=2, ensure_ascii=False).encode('utf-8')
+                schedule_hash = hashlib.sha256(schedule_bytes).hexdigest()
+                version = revisions / f'{schedule_hash}.json'
+                if not version.exists():
+                    with version.open('xb') as stream:
+                        stream.write(schedule_bytes)
+                elif version.read_bytes() != schedule_bytes:
+                    raise ValueError('Archived Fantasy schedule checksum failed.')
+                schedule_at = clock()
+                if not requested_at <= received_at <= schedule_at:
+                    raise ValueError('Clock moved backwards during schedule collection.')
+                _atomic_json(revisions / f'observed-{uuid.uuid4().hex}.json',
+                             {'schedule_sha256': schedule_hash, 'requested_at': requested_at.isoformat(),
+                              'received_at': received_at.isoformat(), 'captured_at': schedule_at.isoformat(),
+                              'source_url': url})
+                _atomic_json(folder / f'{now.year}.json', schedule)
                 for year, round_number in sorted(targets):
                     key = f'official_{year}_{round_number}'
                     if due(key):
                         capture(key, f'{OFFICIAL}/feeds/drivers/{round_number}_en.json',
-                                lambda p, at, u, w=groups[(year, round_number)]: parse_official(p, w, at, u))
-                folder = root / 'schedules'
-                folder.mkdir(exist_ok=True)
-                _atomic_json(folder / f'{now.year}.json', schedule)
+                                lambda p, at, u, w=groups[(year, round_number)]: parse_official(p, w, at, u), schedule_hash)
                 failed = any(r['key'].startswith('official_') and r['status'] == 'error' for r in results)
                 attempts[f'official_{now.year}'] = {'at': stamp, 'status': 'error' if failed else 'ok'}
             except Exception as exc:
@@ -277,6 +342,12 @@ def _capture_folder(root, manifest):
 
 def _capture_rows(root, manifest):
     folder = _capture_folder(root, manifest)
+    if manifest.get('schedule_sha256'):
+        year = int(manifest['key'].split('_')[1])
+        digest = manifest['schedule_sha256']
+        version = root / 'schedules' / 'revisions' / str(year) / f'{digest}.json'
+        if len(digest) != 64 or any(c not in '0123456789abcdef' for c in digest) or hashlib.sha256(version.read_bytes()).hexdigest() != digest:
+            raise ValueError('Archived Fantasy schedule checksum failed.')
     path = folder / 'rows.csv'
     if hashlib.sha256(path.read_bytes()).hexdigest() != manifest['rows_sha256']:
         raise ValueError('Fantasy capture checksum failed.')
@@ -349,7 +420,7 @@ def _position(value):
     return int(parsed) if parsed is not None else None
 
 
-def scored_archive_records(payload, season):
+def scored_archive_records(payload, season, *, before_round=None):
     """Driver and constructor inputs from a tools capture, with actual points.
 
     The inputs are what happened (places, passes, flags); the actual session
@@ -359,6 +430,8 @@ def scored_archive_records(payload, season):
     drivers, constructors = [], []
     for raw_round, result in payload['seasonResult']['raceResults'].items():
         round_number = int(raw_round)
+        if before_round is not None and round_number >= before_round:
+            continue
         for asset in result['drivers']:
             if asset.get('raceDnf') is None:
                 continue
@@ -410,11 +483,24 @@ def scored_archive_records(payload, season):
     return drivers, constructors
 
 
-def latest_tools_payload(workspace, season):
-    """The most recent tools capture for a season, checksum verified."""
+def latest_tools_payload(workspace, season, *, as_of=None):
+    """Read a verified tools capture; bounded reads never use a later vintage."""
     root = archive_root(workspace)
-    index = _read_json(root / 'index.json', {'captures': {}})
-    manifest = index.get('captures', {}).get(f'tools_{int(season)}')
+    key = f'tools_{int(season)}'
+    if as_of is None:
+        index = _read_json(root / 'index.json', {'captures': {}})
+        manifest = index.get('captures', {}).get(key)
+    else:
+        cutoff = instant(as_of)
+        if cutoff is None:
+            raise ValueError('Invalid Fantasy archive cutoff.')
+        manifest = None
+        for path in sorted((root / 'captures').glob(f'*_{key}_*/manifest.json'), reverse=True):
+            record = _read_json(path)
+            caught = instant(record.get('captured_at'))
+            if record.get('key') == key and caught is not None and caught <= cutoff:
+                if manifest is None or caught > instant(manifest['captured_at']):
+                    manifest = record
     if not manifest:
         return None
     folder = _capture_folder(root, manifest)
@@ -424,14 +510,15 @@ def latest_tools_payload(workspace, season):
     return json.loads(raw)
 
 
-def expected_pit_stop_points(payload, season, team_by_driver, rounds=8):
+def expected_pit_stop_points(payload, season, team_by_driver, rounds=8, *, before_round=None):
     """Each team's mean pit-stop points over its last few archived races.
 
     The archive names constructors by its own codes, so each one is matched to
     the run's team through the drivers it fielded. team_by_driver maps driver
     code to the run's team name.
     """
-    drivers, constructors = scored_archive_records(payload, season)
+    limit = int(before_round) if before_round is not None else None
+    drivers, constructors = scored_archive_records(payload, season, before_round=limit)
     votes = {}
     for row in drivers:
         team = team_by_driver.get(row['Driver'])

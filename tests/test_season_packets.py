@@ -78,5 +78,8 @@ def test_gate_keeps_seasons_with_the_same_round_apart():
                           'rps': 0.10 if arm == 'candidate' else 0.12, 'finish_mae': 3.0}
                          for year in (2024, 2025) for round_ in range(1, 5) for seed in (1, 2)
                          for arm in ('candidate', 'established')])
+    assert not gate(rows, 'candidate', 'established', 'accuracy')['passed']
+    rows = rows.assign(stage='FP2', cohort='synthetic', fresh_validation=True,
+                       win_brier=.04, podium_brier=.08, top10_brier=.13, dnf_brier=.11)
     decision = gate(rows, 'candidate', 'established', 'accuracy')
     assert decision['paired_races'] == 8 and decision['passed']

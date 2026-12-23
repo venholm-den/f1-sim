@@ -70,6 +70,12 @@ def capture_shadow(root, forecast_folder, *, now=None):
             raise ValueError('Shadow feature archive differs from fitted provenance.')
         datasets[key] = pd.read_csv(path)
     base = pd.read_csv(forecast_folder/'frozen/simulation_summary.csv')
+    from src.app_services.prediction_trials import _apply_qualifying, _form_snapshot
+    if stage == 'Q':
+        features = (pd.read_csv(forecast_folder/'frozen/features.csv')
+                    if 'features.csv' in original['files'] else base)
+        _apply_qualifying(base, features)
+    datasets['results_path'], form = _form_snapshot(root, context, datasets['results_path'])
     drivers, components, dnf, availability = build_components(base,target,stage,
         datasets['results_path'], datasets['practice_path'],
         n_sims=model['assumptions']['component_simulations'])
@@ -93,12 +99,12 @@ def capture_shadow(root, forecast_folder, *, now=None):
         'candidate_path':str(model_path.resolve()),'source_forecast':str(forecast_folder.resolve()),
         'source_manifest_sha256':snapshot_sha,'files':files,'weights':fitted['weights'],
         'train_races':fitted['train_races'],'calibration':fitted['calibration'],
-        'availability':availability,'activated':False,'sent_to_discord':False,
+        'form_history':form, 'availability':availability,'activated':False,'sent_to_discord':False,
         'source_sha256':{name:digest(root/'src'/name) for name in ('stage_ensemble.py','stage_ensemble_benchmark.py')},
         'service_sha256':digest(Path(__file__)),
         'input_sha256':{str((root/config[k]).resolve()):digest(root/config[k]) for k in datasets},
         'limitations':['Local timestamp is unattested.','Archived practice may be absent for the current race.',
-                       'Static historical archives can become stale; older than three rounds falls back.']})
+                       'Recent form uses earlier results available by feature cutoff and falls back when stale.']})
     return {'status':'captured','folder':str(destination)}
 
 

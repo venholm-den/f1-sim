@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -47,6 +48,35 @@ def test_runs_once_then_skips_valid_frozen_session(tmp_path, monkeypatch):
     saved = json.loads(jobs[0].read_text(encoding="utf-8"))
     assert saved["status"] == "completed"
     assert saved['protocol_version'] == forecast_automation.OFFICIAL_PROTOCOL_VERSION
+
+
+def test_roster_retry_runs_after_session_load_before_grid_selection_and_freeze(tmp_path,monkeypatch):
+    from src.data_sources import fia_sync
+    calls=[]
+    class FixedTime(datetime):
+        @classmethod
+        def now(cls,tz=None):
+            return datetime(2026,6,5,16,0,2,tzinfo=timezone.utc)
+    monkeypatch.setattr(forecast_automation,'datetime',FixedTime)
+    monkeypatch.setattr(forecast_automation,'next_race',lambda root:calls.append('session_loaded') or sample_context())
+    def refresh(root,**kwargs):
+        assert kwargs=={'year':2026,'force':True}
+        calls.append('fia_recovered')
+        return {'status':'completed','waiting_for_roster':0}
+    monkeypatch.setattr(fia_sync,'refresh',refresh)
+    def find(root,context):
+        calls.append('grid_selected')
+        assert pd.Timestamp(context['data_cutoff_utc'])==pd.Timestamp('2026-06-05T16:00:02Z')
+        return None
+    monkeypatch.setattr(forecast_automation,'find_frozen_forecast',find)
+    def forecast(folder,job,context=None):
+        calls.append('forecast_frozen')
+        fake_forecast(folder,job,context)
+    monkeypatch.setattr(forecast_automation,'run_forecast',forecast)
+    result=forecast_automation.run_automated_forecast(tmp_path,n_sims=100,retry_fia_roster=True)
+    assert calls==['session_loaded','fia_recovered','grid_selected','forecast_frozen']
+    assert result['fia_roster_retry']['roster_retry_attempted']
+    assert result['status']=='completed'
 
 
 def test_post_race_queue_runs_even_when_next_forecast_already_exists(tmp_path, monkeypatch):

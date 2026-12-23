@@ -11,7 +11,37 @@ from pathlib import Path
 import pandas as pd
 
 from src.data_sources.fia_documents import build_fia_context
+from src.fantasy_market import sprint_fantasy_lock
 from src.grid import _extract_fia_official_grid
+from src.sprint import FIA_SPRINT_GRID_SOURCE, SPRINT_GRID_FILE, official_sprint_grid
+
+
+def _sprint_grid_status(root, folder, context, stamp, roster, path, result):
+    lock = sprint_fantasy_lock(root, context)
+    result = {**result, 'scope': 'sprint', 'refresh_allowed': bool(lock and stamp < lock)}
+    if not result['refresh_allowed']:
+        return {**result, 'status': 'sprint_lock_unavailable_or_closed'}
+    saved_path = folder/'frozen'/SPRINT_GRID_FILE
+    saved = json.loads(saved_path.read_text(encoding='utf-8')) if saved_path.is_file() else {}
+    asof = build_fia_context(int(context['year']), context['event'], path=str(path),
+                             cutoff=stamp.isoformat(), safe_asof=True)
+    latest = official_sprint_grid(asof, roster, stamp.isoformat(), lock.isoformat())
+    result['saved_grid_source'] = saved.get('source')
+    if not latest:
+        return {**result, 'status': 'grid_update_available' if saved.get('source') == FIA_SPRINT_GRID_SOURCE
+                else 'no_verified_grid', 'official_sprint_grid': None}
+    pit = latest['pit_lane_starts']
+    old_positions, old_pit = saved.get('positions', {}), saved.get('pit_lane_starts', [])
+    changes = [{'Driver': driver, 'saved_position': old_positions.get(driver), 'latest_position': rank,
+                'pit_lane_start': driver in pit} for driver, rank in latest['positions'].items()
+               if old_positions.get(driver) != rank or (driver in old_pit) != (driver in pit)]
+    document = latest['document']
+    same = (saved.get('source') == FIA_SPRINT_GRID_SOURCE and saved.get('document') == document
+            and saved.get('published_positions') == latest['published_positions'])
+    return {**result, 'status': 'current_grid' if same else 'grid_update_available',
+            'official_sprint_grid': latest, 'positions': latest['positions'], 'changes': changes,
+            'document_title': document['title'], 'document_url': document['url'],
+            'published_at': document['published_at_utc'], 'fingerprint': document['pdf_sha256']}
 
 
 def forecast_grid_status(root, output_dir, context, *, index_path=None, cutoff=None):
@@ -42,6 +72,8 @@ def forecast_grid_status(root, output_dir, context, *, index_path=None, cutoff=N
         path = Path(index_path) if index_path else root/'data/fia_documents/fia_document_index.csv'
         if not path.is_file():
             return {**result, 'status': 'no_verified_grid'}
+        if context.get('sprint_weekend') and context['session'] in {'FP1', 'SQ'}:
+            return _sprint_grid_status(root, folder, context, stamp, saved.keys(), path, result)
         evidence = build_fia_context(year=int(context['year']), event=context['event'],
                                     path=str(path), cutoff=asof.isoformat(), safe_asof=True)
         grid = _extract_fia_official_grid(evidence)
@@ -68,6 +100,13 @@ def forecast_grid_status(root, output_dir, context, *, index_path=None, cutoff=N
 
 def validate_grid_revision(folder, revision):
     """Fail before completing a revision that did not apply its promised grid."""
+    if revision.get('scope') == 'sprint':
+        grid = json.loads((Path(folder)/'frozen'/SPRINT_GRID_FILE).read_text(encoding='utf-8'))
+        latest = revision['official_sprint_grid']
+        if ((latest and any(grid.get(key) != latest[key] for key in ('source','document','published_positions')))
+                or (not latest and grid.get('source') == FIA_SPRINT_GRID_SOURCE)):
+            raise ValueError('FIA Sprint grid revision does not match the promised publication or fallback.')
+        return
     features = pd.read_csv(Path(folder)/'frozen/features.csv')
     actual = dict(zip(features.Driver, pd.to_numeric(features.grid_position, errors='raise').astype(int)))
     if actual != revision['positions'] or not features.grid_source.eq('fia_official_grid').all():

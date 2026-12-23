@@ -1,0 +1,58 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>F1 Sim · Phase 8</title>
+<style>
+*{box-sizing:border-box}body{background:#0a1018;color:#edf3fc;font:16px/1.5 system-ui;margin:auto;max-width:1160px;padding:24px 4vw;font-variant-numeric:tabular-nums}
+header{border-top:4px solid #ff614f;padding:20px 0 0;letter-spacing:.16em;font-size:12px}h1{font-size:clamp(28px,5vw,52px);letter-spacing:-.04em;line-height:1.12;margin:14px 0}
+p{color:#b9c9df;max-width:84ch}h2{font-size:21px;margin:30px 0 6px}
+section{border-radius:12px;background:#121d2a;padding:16px;border:1px solid #28384a}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}
+td,th{padding:9px;text-align:right;border-bottom:1px solid #2a394b}th{color:#b1c2d8;font-weight:500}td:first-child,th:first-child{text-align:left}
+button,select{color:inherit;background:#162434;border:1px solid #465c73;border-radius:6px;padding:8px;font:inherit;cursor:pointer;max-width:100%}td button{background:none;border:none;padding:0}td button:hover{text-decoration:underline}
+label{display:inline-grid;gap:5px;max-width:100%;margin-right:10px;margin-bottom:10px;font-size:14px}
+.good{color:#62e7bc}.bad{color:#ff9688}.chosen{background:#24384c}#total{font-size:23px;font-weight:650;margin:10px 0}
+</style>
+<header>F1 SIM &nbsp; / &nbsp; PHASE 08 &nbsp; / &nbsp; OFFLINE</header>
+<h1 id=head></h1><p id=lead></p>
+<h2>2026 pricing test</h2>
+<p>Each row uses one strategy across three sale prices. Original uses the last active quote, archive uses the inactive listing and continuity adds the previous price change. The last column repeats the worst-case test without HIR at round 19 because the latest pre-lock capture listed OCO instead.</p>
+<div class=scroll><table><thead><tr><th>Strategy</th><th>Original</th><th>Archive</th><th>Continuity</th><th>Lowest</th><th>Without HIR · lowest</th></tr></thead><tbody id=board></tbody></table></div>
+<h2>Round ledger</h2><section>
+<label>Strategy<select id=policy></select></label>
+<label>Season<select id=year><option>2026<option>2025<option>2024</select></label>
+<label>Sale price<select id=mode><option>original<option>archive<option>continuity</select></label>
+<label>Roster<select id=pool><option value=all>Retrospective<option value=common>Shared drivers · R19</select></label>
+<div id=total></div>
+<div class=scroll><table><thead><tr><th>Round</th><th>Net</th><th>Running</th><th>Budget $M</th><th>Bank $M</th><th>Set aside $M</th><th>2×</th><th>3×</th><th>Chip</th><th>Team</th><th>Forecast</th></tr></thead><tbody id=rounds></tbody></table></div></section>
+<h2>Three-season check</h2>
+<p>Each year shows its lowest score across the three prices. The total uses the lowest three-year sum under a single price convention. Prior years pass only if both match or beat the value draft under every pricing scenario.</p>
+<div class=scroll><table><thead><tr><th>Strategy</th><th>2024</th><th>2025</th><th>2026</th><th>Lowest total</th><th>Prior years</th></tr></thead><tbody id=historyRows></tbody></table></div>
+<p>Only six 2026 weekends have timed hybrid forecasts. The alternative roster removes HIR from the round 19 shortlist and replans subsequent weekends. It cannot recover missing OCO projections or prove actual transfer proceeds.</p>
+<script>
+const data=__PAYLOAD__, el=id=>document.getElementById(id), fmt=v=>v.toLocaleString('en-GB');
+const names={reserve:'Cash reserve',reserve_gemma:'Reserve + Gemma boost',reserve_median:'Reserve + median boost',selector:'Error selector',rank_selector:'Rank selector',fixed_median:'Fixed + median boost',claude_floor:'Claude floor',claude_median:'Claude floor + median',pace_fixed:'Phase 7 fixed',local_yield:'Value draft',local_yield_flex:'Value + flexibility'};
+const best=data.scores[0], shared=Math.max(...data.scores.map(s=>s.common_min));
+el('head').textContent=fmt(best[2026])+' across all three prices';
+el('lead').textContent=data.scores.filter(s=>s.passes).length+' of '+data.scores.length+' strategies beat 6,000 on retrospective rosters. The strongest minimum with shared drivers is '+fmt(shared)+'. '+data.scores.filter(s=>s.both_pass).length+' pass both tests.';
+function cell(row,v,cls=''){const c=row.insertCell();c.textContent=v;c.className=cls;return c}
+for(const s of data.scores){
+ el('policy').add(new Option(names[s.arm],s.arm));
+ const tr=el('board').insertRow();tr.id=s.arm;
+ const b=document.createElement('button');b.textContent=names[s.arm];b.onclick=()=>{el('policy').value=s.arm;draw();el('policy').scrollIntoView({block:'center'})};cell(tr,'').append(b);
+ for(const v of [s.original,s.archive,s.continuity,s[2026],s.common_min])cell(tr,fmt(v),v>6000?'good':'');
+ const h=el('historyRows').insertRow();cell(h,names[s.arm]);for(const v of [s[2024],s[2025],s[2026],s.min_total])cell(h,fmt(v));cell(h,s.prior_ok?'Pass':'Miss',s.prior_ok?'good':'bad');
+}
+function draw(){
+ const year=Number(el('year').value),arm=el('policy').value,mode=el('mode').value;
+ el('pool').disabled=year!==2026;if(year!==2026)el('pool').value='all';
+ const common=el('pool').value==='common';let n=0;
+ for(const s of data.scores)el(s.arm).classList.toggle('chosen',s.arm===arm);
+ el('rounds').replaceChildren();
+ for(const r of data.rows){
+ if(r.arm!==arm||r.scenario!==mode||r.year!==year||r.common!==common)continue;
+ const tr=el('rounds').insertRow();n+=r.net;
+ for(const v of ['R'+r.round+' '+r.event,r.net,fmt(n),r.budget.toFixed(1),r.bank.toFixed(1),r.reserve.toFixed(1),r.boost,r.triple||'—',r.chip||'—',r.team,r.timing])cell(tr,v)
+ }
+ el('total').textContent=fmt(n)+' points';
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=draw);draw();
+</script></html>
