@@ -207,15 +207,36 @@ def save_partition(path, task, config, tables, venue, missing):
     write_json(path/'session.json', saved)
 
 
-def download(root, job_folder, payload, *, discover_fn=None, fetch_fn=None, pause_seconds=1):
+def download(root, job_folder, payload, *, discover_fn=None, fetch_fn=None, classification_fn=None, pause_seconds=1):
     from src.app_services.request_meter import monitor_requests
     with monitor_requests(job_folder) as meter:
-        return _download(root, job_folder, payload, discover_fn=discover_fn,
-                         fetch_fn=fetch_fn, pause_seconds=pause_seconds, meter=meter)
+        return _download(root, job_folder, payload, discover_fn=discover_fn, fetch_fn=fetch_fn,
+                         classification_fn=classification_fn, pause_seconds=pause_seconds, meter=meter)
 
 
-def _download(root, job_folder, payload, *, discover_fn=None, fetch_fn=None, pause_seconds=1, meter):
+def official_classification(task):
+    """The race's Jolpica classification, for when its FastF1 timing cannot be archived."""
+    return fetch({**task, 'session': 'R'}, 'results', False)
+
+
+def save_classification_fallback(root, task, classification_fn):
+    """Archive the official classification of a race whose detailed timing was rejected.
+
+    A red-flagged race can end with no 'Finished' status in the live-timing feed, or with
+    truncated laps, so the detailed download refuses it. Its classification is still
+    official, and the standings read results-only rounds, so save that instead.
+    """
+    path = library_root(root)/str(task['year'])/'results'/f"{task['round']:02d}_{_safe_slug(task['event'])}_R"
+    if not complete(path, verify=True):
+        tables, venue, missing = classification_fn(task)
+        save_partition(path, {**task, 'session': 'R'}, {'mode': 'results', 'telemetry': False}, tables, venue, missing)
+
+
+def _download(root, job_folder, payload, *, discover_fn=None, fetch_fn=None, classification_fn=None,
+              pause_seconds=1, meter):
     config = options(payload)
+    if classification_fn is None and fetch_fn is None:
+        classification_fn = official_classification
     discover_fn, fetch_fn = discover_fn or discover, fetch_fn or fetch
     root, job_folder = Path(root), Path(job_folder)
     progress = {'status': 'discovering', 'total': 0, 'processed': 0, 'downloaded': 0, 'skipped': 0, 'failed': 0,
@@ -277,6 +298,14 @@ def _download(root, job_folder, payload, *, discover_fn=None, fetch_fn=None, pau
                     progress['errors'].append({**task, 'message': 'Session saved, but requested telemetry is incomplete. Retry to add telemetry.'})
             except Exception as exc:
                 error = {**task, 'message': meter.provider_issue() or str(exc)}
+                if (config['mode'] == 'detailed' and task['session'] == 'R' and classification_fn
+                        and not meter.provider_issue() and not rate_limited(exc)):
+                    try:
+                        save_classification_fallback(root, task, classification_fn)
+                        error['message'] += ' The official classification was saved, so the standings include this race.'
+                        error['classification_saved'] = True
+                    except Exception as fallback_exc:
+                        print(f"No official classification either: {fallback_exc}", flush=True)
                 path.mkdir(parents=True, exist_ok=True)
                 write_json(path/'last_error.json', error)
                 progress['failed'] += 1

@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.app_services.historical_library import library_root, partition_files, read_json
-from src.championship_odds import OddsSettings, normalise_results, simulate_championship
+from src.championship_odds import OddsSettings, harmonise_team_names, normalise_results, simulate_championship
 
 SESSION_NAMES = {'Race': 'R', 'Sprint': 'S'}
 
@@ -99,6 +99,9 @@ def season_inputs(root, year, now=None, schedule=None, fetch=fastf1_results):
         have.add(key)
     if fetched:
         results = pd.concat([results, *fetched], ignore_index=True)
+    if not results.empty:
+        # Results-only rounds use Jolpica constructor names; match them to the FastF1 names.
+        results = harmonise_team_names(results, results['source'].ne('archive_results'))
     remaining = {}
     for item in sessions:
         if (item['round'], item['session']) in have:
