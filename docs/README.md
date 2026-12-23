@@ -65,6 +65,7 @@ Every guide and study in this folder, grouped by topic. Start with **Using the a
 - Projections: [direct Fantasy](direct-fantasy.md), [direct shadow](direct-shadow.md), [combined Fantasy](combined-fantasy.md), [hybrid Fantasy](hybrid-fantasy.md), [unified hybrid](unified-hybrid.md), [non-classification experiment](fantasy-nc-experiment.md)
 - Transfers: [rolling planner](fantasy-rolling.md), [horizon planner](fantasy-horizon.md), [matched transfers](matched-transfers.md), [transfer thresholds](transfer-thresholds.md), [transfer challenge](transfer-challenge.md), [optimiser stability](fantasy-stability.md), [season policy](fantasy-season-policy.md)
 - Chips: [six-chip strategy](fantasy-chip-strategy.md), [six-chip replay](six-chip-replay.md), [dynamic chips](dynamic-chips.md), [chip guard](chip-guard.md), [Final Fix thresholds](fix-challenge.md)
+- Season strategy: [budget building and chip timing](fantasy-season-strategy.md)
 - Season replays: [joint replay](joint-replay.md), [unified replay](unified-replay.md), [expanded history](expanded-history.md), [hybrid dynamic](hybrid-dynamic.md), [dynamic hybrid 2026](dynamic-hybrid-2026.md)
 - 2026 replay scoreboards: [Codex and Claude replay](swarm-2026.md), [5,607 points](swarm55.md), [5,682 points](target57.md), [forecast coverage](coverage55.md), [portfolio flexibility](portfolio55.md), [adaptive weighting](weight55.md)
 
