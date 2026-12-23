@@ -9,7 +9,22 @@ from src.app_services.fantasy_decisions import capture_saved_teams, replay_decis
 
 
 def deadline_tick(local, market_workspace):
-    '''One scheduler invocation. No game account writes or Discord delivery.'''
+    '''One scheduler invocation. No game account writes or Discord delivery.
+
+    First the tool team (T3) starts from its last frozen pick, so the normal
+    checks below compare and freeze it like any saved team.'''
+    from src.app_services.fantasy_decisions import roll_tool_team
+    try:
+        tool = roll_tool_team(local, market_workspace)
+    except (OSError, KeyError, ValueError, RuntimeError) as exc:
+        tool = {'status': 'error', 'error_type': type(exc).__name__}
+    result = _deadline_tick(local, market_workspace)
+    if tool['status'] in {'rolled', 'needs_review', 'error'}:
+        result = {**result, 'tool_team': tool}
+    return result
+
+
+def _deadline_tick(local, market_workspace):
     from datetime import timedelta
     from hashlib import sha256
     from uuid import uuid4

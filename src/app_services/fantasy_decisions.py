@@ -26,7 +26,10 @@ from src.sprint import (FIA_SPRINT_GRID_SOURCE, FP1_GRID_SOURCE, SQ_GRID_SOURCE,
 
 STANDARD_STAGES = ('FP2', 'FP3')
 SPRINT_STAGES = ('FP1', 'SQ', 'FIA')
-TEAM_SLOTS = ('T1', 'T2')
+TEAM_SLOTS = ('T1', 'T2', 'T3')
+# T3 is run by the tool: each weekend it starts from its own frozen pick.
+TOOL_SLOT = 'T3'
+TOOL_NAME = 'Tool team'
 KEEP = 'Keep'
 BOOST_ONLY = 'Boost only'
 FREE = 'Free transfers'
@@ -121,7 +124,7 @@ def starting_team(local, market_workspace, slot=None, plan=None, expected_weeken
                     assets[row['code']] = {**row, 'active': active}
     if plan is not None:
         if slot not in TEAM_SLOTS:
-            raise ValueError('Choose T1 or T2.')
+            raise ValueError('Choose T1, T2 or T3.')
         if not event or not event['open']:
             raise ValueError('Fantasy team lock has passed or the next deadline is unavailable.')
         if event != expected_weekend:
@@ -143,7 +146,7 @@ def starting_team(local, market_workspace, slot=None, plan=None, expected_weeken
         saved_at = utc_now()
         if saved_at >= instant(event['lock']):
             raise ValueError('Fantasy team lock has passed.')
-        name = saved.get(slot, {}).get('name', '')
+        name = saved.get(slot, {}).get('name', '') or (TOOL_NAME if slot == TOOL_SLOT else '')
         snapshot = {**plan, 'boost': True, 'include': [], 'exclude': []}
         keep = {'assets': current, 'boost': plan['held_boost'], 'cost': round(sum(prices), 2),
                 'transfers_in': [], 'transfers_out': [], 'transfer_penalty': 0}
@@ -841,3 +844,151 @@ def teams_overview(local, market_workspace, *, now=None):
             data = {'message': str(exc)}
         teams.append(_team_card(slot, snapshot, data))
     return {'weekend': event, 'teams': teams}
+
+
+def _previous_tool_pick(local, event):
+    """The tool team's frozen pick from the latest earlier weekend, verified from its packet."""
+    best = None
+    for receipt in (Path(local) / 'outputs/fantasy_decisions/deadlines').glob(f'*/{TOOL_SLOT}.json'):
+        try:
+            record = json.loads(receipt.read_text(encoding='utf-8'))
+            if Path(record['file']).name != record['file'] or record.get('team_slot') != TOOL_SLOT:
+                continue
+            path = Path(local) / 'outputs/fantasy_decisions' / record['file']
+            replay = replay_decision(path)
+            if replay['packet_sha256'] != record['packet_sha256']:
+                continue
+            replay['free_transfers'] = json.loads(path.read_text(encoding='utf-8'))['plan'].get('free_transfers')
+            week = replay['weekend']
+            key = (week['season'], week['round'])
+            if key < (event['season'], event['round']) and (best is None or key > best[0]):
+                best = (key, replay)
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+    return best[1] if best else None
+
+
+def roll_tool_team(local, market_workspace, *, now=None):
+    """Start the tool team from last weekend's frozen pick once this weekend's market is quoted.
+
+    Kyle saves T3 by hand once. After that every weekend carries the selected
+    lineup, its bank and the carried free transfers forward without input.
+    """
+    now = now or utc_now()
+    event = _weekend(market_workspace, now)
+    if not event or not event['open']:
+        return {'status': 'no_open_weekend'}
+    if TOOL_SLOT in _starting_snapshots(local, event, now):
+        return {'status': 'already_saved'}
+    previous = _previous_tool_pick(local, event)
+    if not previous:
+        return {'status': 'no_previous_pick'}
+    lineup = previous['lineups'][previous['selected_action']]
+    rules = FANTASY_SCORING['team']
+    moves = len(lineup['transfers_in'])
+    free = previous.get('free_transfers')
+    # Unused free transfers carry over, at most one, as in the season planner.
+    held_free = free if free is not None else rules['free_transfers']
+    next_free = rules['free_transfers'] + min(1, max(0, held_free - moves))
+    market = starting_team(local, market_workspace)
+    if not market['assets']:
+        return {'status': 'waiting_for_market'}
+    active = {a['code'] for a in market['assets'] if a['active'] and a['asset_type'] == 'driver'}
+    boost = lineup['boost'] if lineup['boost'] in active else next(
+        (code for code in lineup['assets'] if code in active), None)
+    plan = {'current': lineup['assets'], 'held_boost': boost, 'bank': lineup.get('bank_left') or 0,
+            'free_transfers': next_free, 'budget': None, 'include': [], 'exclude': [], 'boost': True}
+    try:
+        starting_team(local, market_workspace, TOOL_SLOT, plan, event)
+    except ValueError as exc:
+        return {'status': 'needs_review', 'requires_review': True, 'message': str(exc)}
+    return {'status': 'rolled', 'from_round': previous['weekend']['round'], 'assets': lineup['assets'],
+            'boost': boost, 'free_transfers': next_free}
+
+
+def market_board(local, market_workspace, *, now=None):
+    """Every priced asset with expected points, a P10-P90 range and the estimated next price."""
+    import numpy as np
+    from src.fantasy_prices import projected_prices
+
+    now = now or utc_now()
+    event = _weekend(market_workspace, now)
+    result = {'weekend': event, 'rows': []}
+    if not event or not event['open']:
+        return result
+    rows, _, _ = history(market_workspace)
+    quotes = [r for r in _week_rows(rows, event) if str(r['is_active']).lower() in {'true', '1'}
+              and r['points_status'] == 'unavailable' and instant(r['captured_at'])
+              and instant(r['captured_at']) <= now]
+    if not quotes:
+        result['message'] = 'Waiting for the official pre-lock market for this weekend.'
+        return result
+    quote_time = max((r['captured_at'] for r in quotes), key=instant)
+    quote = [r for r in quotes if r['captured_at'] == quote_time]
+    draw_files = {}
+    try:
+        projections, _ = _projections(local, market_workspace, event, quote, now, draw_files=draw_files)
+    except (OSError, ValueError, KeyError):
+        projections = {}
+    stages = SPRINT_STAGES if event.get('sprint') else STANDARD_STAGES
+    primary = next((stage for stage in reversed(stages) if stage in projections), None)
+    points, ranges = {}, {}
+    if primary:
+        pool = projections[primary]
+        points = {a['code']: a['points'] for a in pool['drivers'] + pool['constructors']}
+        if primary in draw_files:
+            path, checksum = draw_files[primary]
+            try:
+                raw = path.read_bytes()
+                if hashlib.sha256(raw).hexdigest() == checksum:
+                    with np.load(BytesIO(raw), allow_pickle=False) as record:
+                        names = {a['code']: a['code'] for a in pool['drivers']}
+                        names.update({a['team']: a['code'] for a in pool['constructors'] if 'team' in a})
+                        for key, values in (('drivers', 'driver_points'), ('constructors', 'constructor_points')):
+                            for name, draws in zip(record[key], record[values]):
+                                if str(name) in names:
+                                    p10, p90 = np.quantile(draws, [0.1, 0.9]).tolist()
+                                    ranges[names[str(name)]] = [round(p10, 1), round(p90, 1)]
+            except (OSError, ValueError, KeyError):
+                ranges = {}
+    # Price model: same walk-forward fit as the season planner, from completed rounds this season.
+    season, rnd = event['season'], event['round']
+    past = []
+    for row in rows:
+        try:
+            y, r = int(row['season']), int(row['round'])
+            price, actual = number(row['price']), number(row['actual_points'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if (row['source'] == 'f1fantasytools' and row['points_status'] == 'completed' and y == season
+                and r < rnd and actual is not None and (price or 0) > 0
+                and instant(row['captured_at']) and instant(row['captured_at']) <= now
+                and (row['asset_type'] != 'driver' or row['is_active'] == 'true')):
+            past.append({'season': y, 'round': r, 'asset_id': row['code'], 'code': row['code'],
+                         'asset_type': row['asset_type'], 'price': price, 'actual_points': actual})
+    current = [{'season': season, 'round': rnd, 'asset_id': r['code'], 'code': r['code'],
+                'asset_type': r['asset_type'], 'price': number(r['price'])} for r in quote]
+    seen = set()
+    past = [a for a in sorted(past, key=lambda a: (a['round'], a['code']))
+            if (key := (a['round'], a['asset_type'], a['code'])) not in seen and not seen.add(key)]
+    try:
+        next_prices = projected_prices(current, past, 1)
+    except ValueError:
+        next_prices = {}
+    held = {}
+    for slot, snapshot in _starting_snapshots(local, event, now).items():
+        for code in snapshot['plan']['current']:
+            held.setdefault(code, []).append(slot)
+    for row in sorted(quote, key=lambda r: (r['asset_type'] != 'driver', -(points.get(r['code']) or 0))):
+        price = number(row['price'])
+        estimate = next_prices.get(row['code'])
+        change = None if estimate is None or estimate == price else round(estimate - price, 2)
+        xpts = points.get(row['code'])
+        result['rows'].append({
+            'code': row['code'], 'name': row.get('name') or row['code'], 'asset_type': row['asset_type'],
+            'price': price, 'points': None if xpts is None else round(xpts, 1),
+            'value': None if xpts is None or not price else round(xpts / price, 2),
+            'range': ranges.get(row['code']), 'next_price': estimate, 'price_change': change,
+            'held_by': held.get(row['code'], [])})
+    result.update(stage=primary, quote_time=quote_time, price_model='walk-forward' if past else None)
+    return result

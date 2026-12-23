@@ -1054,3 +1054,8 @@ details.maths>.footnote{margin:0 0 14px}
 .chip-grid td[data-kind=play]{background:var(--red-tint);color:var(--text);font-weight:700;border-color:var(--red)}
 .chip-grid td[data-kind=review],.chip-grid td[data-kind=reassess]{color:var(--amber)}
 .chip-grid td[data-kind=review],.chip-grid td[data-kind=reassess]{font-size:11px}
+
+/* Drivers and constructors board: dense, scrolls within the pane. */
+.dense-table{max-height:460px}
+.dense-table table{font-size:12px;font-variant-numeric:tabular-nums}
+.dense-table th,.dense-table td{padding:3px 8px}

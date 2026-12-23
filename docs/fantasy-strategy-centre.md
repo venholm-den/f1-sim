@@ -27,3 +27,14 @@ node --test tests/fantasy_strategy.test.cjs
 
 The Chips and plan ahead pane opens with a **chip guide**: each chip's average gain per season against playing no chip, and when it pays, from the 2023 to 2026 replay study in `docs/fantasy-season-strategy.md`. Chips marked as used are struck through. After a plan runs, the **chip grid** shows the remaining rounds as columns and each planned chip under its round with its estimated gain. Below the grid, a bank value line prices $1m at about 1.7 points per remaining round, the study's estimate. The round-by-round list remains under **Round by round**.
 
+## Drivers and constructors board
+
+The This week pane lists every priced asset, with:
+- expected points from the latest pre-lock forecast
+- points per $1m
+- a P10 to P90 points range from the simulation draws
+- the estimated next-round price, from the same walk-forward price model as the season planner
+- which of your teams hold it
+
+The price is an estimate, not a probability. With fewer than 25 completed price observations this season, it holds the current price.
+

@@ -122,7 +122,7 @@
 <section class="panel fantasy-teams" aria-labelledby="fantasyTeamsTitle"><div class="panel-header"><div><h2 id="fantasyTeamsTitle">My teams this week</h2><p id="fantasyTeamsStatus" class="panel-subtitle" role="status"></p></div></div><div id="fantasyTeamColumns" class="team-columns"></div></section>
 <section class="panel fantasy-starting" aria-labelledby="fantasyStartingTitle">
 <div class="panel-header"><div><h2 id="fantasyStartingTitle">Starting team</h2><p id="fantasyStartingDeadline" class="panel-subtitle"></p></div></div>
-<div class="form-grid"><label>My team<select id="fantasyTeamSlot"><option value="T1">T1</option><option value="T2">T2</option></select></label><label>Bank ($m)<input id="fantasyBank" type="number" min="0" step="0.1" value="0"></label><label>Free transfers<input id="fantasyFree" type="number" min="0" step="1" value="2"></label><label>Current 2× driver<select id="fantasyHeldBoost"><option value="">Choose driver</option></select></label></div>
+<div class="form-grid"><label>My team<select id="fantasyTeamSlot"><option value="T1">T1</option><option value="T2">T2</option><option value="T3">T3</option></select></label><label>Bank ($m)<input id="fantasyBank" type="number" min="0" step="0.1" value="0"></label><label>Free transfers<input id="fantasyFree" type="number" min="0" step="1" value="2"></label><label>Current 2× driver<select id="fantasyHeldBoost"><option value="">Choose driver</option></select></label></div>
 <div id="fantasyStartingRoster" class="fantasy-starting-roster"></div>
 <details id="fantasyMine"><summary>Edit lineup</summary><div id="fantasyLineupPicker" class="lineup-picker" aria-label="Pick five drivers and two constructors"></div><label for="fantasyCurrent">Or type five driver codes and two constructor codes</label><input id="fantasyCurrent" type="text" placeholder="NOR, PIA, ALB, BOR, HUL, MCL, MER" autocomplete="off" spellcheck="false"></details>
 <p id="fantasyStartingWarning" class="fantasy-starting-warning" hidden></p>
@@ -147,6 +147,7 @@
 <div id="fantasyTransferRiskRows" class="fantasy-transfer-risk-rows"></div>
 </details>
 <details id="fantasyDecisionHistory" hidden><summary>Saved decisions and actual scores</summary><div id="fantasyDecisionResults" class="table-wrap"></div></details></section>
+<section class="panel fantasy-board" aria-labelledby="fantasyBoardTitle"><div class="panel-header"><div><h2 id="fantasyBoardTitle">Drivers and constructors</h2><p id="fantasyBoardStatus" class="panel-subtitle" role="status"></p></div></div><div id="fantasyBoardTable" class="table-wrap dense-table"></div></section>
 <section class="panel" id="fantasyPicker"><div class="panel-header"><div><h2>Market</h2><p class="panel-subtitle">Click an asset to lock it in, again to leave it out, and once more to let the picker decide. The picker scores every legal team of five drivers and two constructors at the latest official prices.</p></div><div class="picker-legend" aria-hidden="true"><span class="picker-chip locked">Locked</span><span class="picker-chip out">Out</span></div></div>
 <div id="fantasyPool" class="picker-pool"></div>
 <p id="fantasyPickStatus" class="footnote" role="status"></p><div id="fantasyBestTeam" class="picker-team"></div></section>

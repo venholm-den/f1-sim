@@ -171,3 +171,20 @@ test('Chip grid puts each planned chip under its round and values the bank', () 
   assert.deepEqual(chipCalendarGrid(null), { rounds: [], rows: [] });
   assert.deepEqual(cashValue(10), { races: 10, points: 17 });
 });
+
+test('Board rows show range, estimated price change and holders', () => {
+  const { boardRows, teamColumnView } = require('../portable_app/web/fantasy.js');
+  const rows = boardRows({ rows: [
+    { code: 'NOR', asset_type: 'driver', price: 30.4, points: 24.26, value: 0.8, range: [3, 48.5], next_price: 30.7,
+      price_change: 0.3, held_by: ['T1', 'T3'] },
+    { code: 'MCL', asset_type: 'constructor', price: 32, points: null, value: null, range: null, next_price: 32,
+      price_change: null, held_by: [] },
+  ] });
+  assert.deepEqual(rows[0], { Asset: 'NOR', Type: 'Driver', Price: '30.4', 'Expected points': '24.3', 'Pts per $m': '0.80',
+    'Low points (P10)': '3.0', 'High points (P90)': '48.5', 'Next price': '30.7', Change: '+$0.3m', 'Held by': 'T1 T3' });
+  assert.equal(rows[1].Change, '$0.0m');
+  assert.equal(rows[1]['Expected points'], null);
+  const tool = teamColumnView({ slot: 'T3', saved_at: null, options: [] });
+  assert.equal(tool.title, 'T3 · Tool team');
+  assert.match(tool.note, /frozen pick/);
+});
