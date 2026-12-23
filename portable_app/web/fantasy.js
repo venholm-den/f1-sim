@@ -160,6 +160,7 @@ async function pickFantasyTeam() {
   if(request!==fantasyPicker.request)return;
   fantasyPicker.pool={drivers:data.drivers,constructors:data.constructors};fantasyPicker.best=data.teams[0];
   renderFantasyPool();
+  renderLineupPicker();
   renderFantasyTeams(data,data.current_event && sprintKeepDefault(startingTeam.weekend,data.current));
   const m=data.market;
   $('fantasyPickStatus').textContent=['Scenario only. Use the pre-lock comparison for a verified recommendation.',`Prices: official ${m.season} ${m.event} quote, captured ${new Date(m.captured_at).toLocaleString()}.`,...data.notes].join(' ');
@@ -610,6 +611,7 @@ function renderStartingRoster(selectedBoost=$('fantasyHeldBoost').value) {
   currentBoost.value=boostOptions.some(a=>a.code===selectedBoost) ? selectedBoost : '';
   const group=(label, items)=>items.length ? `<div><h3>${label}</h3><ul>${items.map(a=>`<li${a.active?'':' data-inactive'}>${escapeHtml(a.name || a.code)}${!a.active?'<small>Inactive</small>':a.code===currentBoost.value?'<small>2×</small>':''}</li>`).join('')}</ul></div>` : '';
   $('fantasyStartingRoster').innerHTML=group('Drivers',drivers)+group('Constructors',assets.filter(a=>a.asset_type==='constructor'));
+  renderLineupPicker();
   const inactive=assets.filter(a=>!a.active).map(a=>a.name || a.code);
   const warning=$('fantasyStartingWarning');
   warning.textContent=startingTeam.assets.size && missing.length ? `Missing from the official market: ${missing.join(', ')}.` :
@@ -619,6 +621,43 @@ function renderStartingRoster(selectedBoost=$('fantasyHeldBoost').value) {
     !(Date.now()<Date.parse(startingTeam.weekend.lock)) || new Set(codes).size!==7 || codes.length!==7 || missing.length>0 ||
     drivers.length!==5 || !currentBoost.value || numeric($('fantasyBank').value)===null || Number($('fantasyBank').value)<0 ||
     numeric($('fantasyFree').value)===null || !Number.isInteger(Number($('fantasyFree').value)) || Number($('fantasyFree').value)<0;
+}
+
+// Lineup tiles: click a driver or constructor to add it to the held team, again to remove it.
+// The text field stays the source of truth so saving and comparison logic are unchanged.
+function toggleLineup(codes, code, kind, kinds, limits={driver:5,constructor:2}) {
+  const list=codes.filter(Boolean);
+  if(list.includes(code))return {codes:list.filter(c=>c!==code), message:''};
+  const count=list.filter(c=>kinds[c]===kind).length;
+  if(count>=limits[kind])return {codes:list, message:`Remove a ${kind} first: a team holds ${limits[kind]}.`};
+  return {codes:[...list,code], message:''};
+}
+function lineupAssets() {
+  if(startingTeam.assets.size)return [...startingTeam.assets.values()];
+  const pool=fantasyPicker.pool;
+  if(!pool)return [];
+  return [...pool.drivers.map(a=>({...a,asset_type:'driver',active:true})),...pool.constructors.map(a=>({...a,asset_type:'constructor',active:true}))];
+}
+function renderLineupPicker() {
+  const box=$('fantasyLineupPicker');
+  const assets=lineupAssets();
+  if(!assets.length){box.innerHTML='<p class="footnote">Asset tiles appear once an official market quote is available. You can still type codes below.</p>';return;}
+  const held=new Set(fantasyPlan().current), boost=$('fantasyHeldBoost').value;
+  const count=kind=>assets.filter(a=>a.asset_type===kind && held.has(a.code)).length;
+  const tile=a=>`<button type="button" class="lineup-tile${held.has(a.code)?' held':''}" data-code="${escapeHtml(a.code)}" data-kind="${a.asset_type}" aria-pressed="${held.has(a.code)}"${a.active?'':' data-inactive'} title="${escapeHtml(a.name || a.code)}${a.active?'':' · inactive'}"><b>${escapeHtml(a.code)}</b>${a.code===boost?'<small>2×</small>':''}</button>`;
+  const group=(kind,label,limit)=>`<div class="lineup-group"><span>${label} <b>${count(kind)}/${limit}</b></span>${assets.filter(a=>a.asset_type===kind).map(tile).join('')}</div>`;
+  box.innerHTML=group('driver','Drivers',5)+group('constructor','Constructors',2);
+}
+function pickLineupTile(event) {
+  const tile=event.target.closest('[data-code]');if(!tile)return;
+  const kinds=Object.fromEntries(lineupAssets().map(a=>[a.code,a.asset_type]));
+  const {codes,message}=toggleLineup(fantasyPlan().current,tile.dataset.code,tile.dataset.kind,kinds);
+  if(message){$('fantasyStartingStatus').textContent=message;return;}
+  const field=$('fantasyCurrent');
+  field.value=codes.join(', ');
+  field.dispatchEvent(new Event('input'));
+  field.dispatchEvent(new Event('change'));
+  renderLineupPicker();
 }
 
 function loadStartingSlot() {
@@ -1069,6 +1108,7 @@ function initFantasyPanes() {
 
 function initFantasyPicker() {
   initFantasyPanes();
+  $('fantasyLineupPicker').addEventListener('click',pickLineupTile);
   initStrategy();
   const refresh=()=>{safeAction(pickFantasyTeam);safeAction(()=>refreshFantasyDecision());};
   $('fantasyTeamSlot').addEventListener('change',()=>{
@@ -1105,4 +1145,4 @@ function initFantasyPicker() {
   });
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { fantasyPaneFor, transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };
+if (typeof module !== 'undefined' && module.exports) module.exports = { fantasyPaneFor, toggleLineup, transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };

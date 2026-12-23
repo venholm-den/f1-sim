@@ -123,3 +123,14 @@ test('Fantasy panes fall back to the weekly decision', () => {
   assert.equal(fantasyPaneFor(null), 'week');
   assert.equal(fantasyPaneFor('research'), 'week');
 });
+
+test('Lineup tiles add, remove and respect the five and two limits', () => {
+  const { toggleLineup } = require('../portable_app/web/fantasy.js');
+  const kinds = { NOR:'driver', PIA:'driver', VER:'driver', LEC:'driver', HAM:'driver', ALB:'driver', MCL:'constructor', MER:'constructor', FER:'constructor' };
+  assert.deepEqual(toggleLineup(['NOR'], 'PIA', 'driver', kinds).codes, ['NOR', 'PIA']);
+  assert.deepEqual(toggleLineup(['NOR', 'PIA'], 'NOR', 'driver', kinds).codes, ['PIA']);
+  const full = toggleLineup(['NOR','PIA','VER','LEC','HAM'], 'ALB', 'driver', kinds);
+  assert.deepEqual(full.codes, ['NOR','PIA','VER','LEC','HAM']);
+  assert.match(full.message, /Remove a driver first/);
+  assert.match(toggleLineup(['MCL','MER'], 'FER', 'constructor', kinds).message, /holds 2/);
+});

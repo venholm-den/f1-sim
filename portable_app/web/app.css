@@ -1005,3 +1005,13 @@ details.maths>.footnote{margin:0 0 14px}
 .fantasy-tab:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .fantasy-pane[hidden]{display:none}
 .fantasy-research{margin-top:16px}
+.lineup-picker{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
+.lineup-group{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.lineup-group>span{width:120px;color:var(--muted);font-size:12px}
+.lineup-group>span b{color:var(--text);font-variant-numeric:tabular-nums}
+.lineup-tile{min-width:52px;min-height:32px;border:1px solid var(--line);background:var(--surface);color:var(--text-2);border-radius:var(--radius);padding:4px 8px;font:600 12px var(--f-ui);cursor:pointer}
+.lineup-tile:hover{border-color:var(--subtle);color:var(--text)}
+.lineup-tile.held{border-color:var(--green);background:var(--panel-2);color:var(--text)}
+.lineup-tile[data-inactive]{opacity:.55}
+.lineup-tile small{margin-left:4px;color:var(--amber)}
+.lineup-tile:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
