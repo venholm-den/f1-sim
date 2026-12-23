@@ -457,6 +457,30 @@ summary{font-size:13px;color:var(--text-2);text-transform:none}
 .fantasy-strategy h3{margin:16px 0 8px;font-size:15px}
 .fantasy-strategy details{border-top:1px solid var(--line);padding:12px 0 0;margin-top:12px}
 .fantasy-strategy summary{cursor:pointer;font-weight:600;font-size:14px}
+.strategy-report:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+.strategy-report h4{margin:0;font-size:15px}
+.strategy-report dl{margin:10px 0 0}
+.strategy-report dl>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;border-top:1px solid var(--line);padding:8px 0}
+.strategy-report dd{margin:0;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
+.strategy-report dd+dd{flex-basis:100%;color:var(--text-2);font-size:13px;font-weight:400}
+.strategy-report .footnote{padding-left:10px;border-left:2px solid var(--amber);margin-bottom:0}
+.strategy-report article{min-width:0;overflow-wrap:anywhere}
+#validation2027Report article{border-top:2px solid var(--line);padding:10px 0}
+#validation2027Status:empty{display:none}
+#validation2027,#fantasyResearch,#fantasyOpener{margin-top:14px;border-top:1px solid var(--line)}
+#validation2027 h3,#fantasyResearch h3,#fantasyOpener h3{margin:0}
+#validation2027 .panel-header,#fantasyResearch .panel-header,#fantasyOpener .panel-header{margin:8px 0}
+#fantasyOpenerChecks dd[data-pass=true]{color:var(--green)}
+#fantasyOpenerChecks dd[data-pass=false]{color:var(--amber)}
+.strategy-controls{display:flex;gap:10px 18px;align-items:end;flex-wrap:wrap}
+.strategy-controls>label{flex-direction:column;align-items:start;max-width:100%}
+.strategy-controls select{max-width:100%}
+.strategy-controls fieldset{flex:1 1 420px}
+#fantasyChipCalendar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:6px;list-style:none;padding:0}
+#fantasyChipCalendar li{padding:8px 10px;font-size:12px;overflow-wrap:anywhere;background:var(--surface);border-left:2px solid var(--line);color:var(--text-2)}
+#fantasyChipCalendar li strong{display:block;margin-top:4px;font-size:13px;color:var(--muted)}
+#fantasyChipCalendar li[data-play=true]{border-color:var(--blue)}
+#fantasyChipCalendar li[data-play=true] strong{color:var(--text)}
 .strategy-summary{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 12px;background:var(--surface);border-left:3px solid var(--blue);font-size:14px;overflow-wrap:anywhere}
 .strategy-summary span{color:var(--text-2)}
 .strategy-summary[data-example=true]{border-color:var(--amber)}

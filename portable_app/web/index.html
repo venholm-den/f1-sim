@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Race Workbench</title>
-<link rel="icon" href="logo.svg" type="image/svg+xml"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="tyre-strategy.css"><link rel="stylesheet" href="replay.css"><link rel="stylesheet" href="research.css"></head><body>
+<link rel="icon" href="logo.svg" type="image/svg+xml"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="season-comparison.css"><link rel="stylesheet" href="tyre-strategy.css"><link rel="stylesheet" href="replay.css"><link rel="stylesheet" href="research.css"></head><body>
 <div class="app-shell">
 <header class="app-bar"><div class="brand"><img class="brand-logo" src="logo.svg" alt="" width="28" height="28"><b>RACE<span>WORKBENCH</span></b></div><nav class="dest-nav" aria-label="Main navigation"><button class="dest-item active" data-dest="weekend" data-first="hub"><kbd>1</kbd>Weekend</button><button class="dest-item" data-dest="predict" data-first="dashboard"><kbd>2</kbd>Predict</button><button class="dest-item" data-dest="fantasy" data-first="fantasy"><kbd>3</kbd>Fantasy</button><button class="dest-item" data-dest="replay" data-first="replay"><kbd>4</kbd>Replay</button><button class="dest-item" data-dest="championship" data-first="championship"><kbd>5</kbd>Championship</button><button class="dest-item" data-dest="drivers" data-first="drivers"><kbd>6</kbd>Drivers</button><button class="dest-item" data-dest="lab" data-first="scenario"><kbd>7</kbd>Lab</button><button class="dest-item" data-dest="accuracy" data-first="accuracy"><kbd>8</kbd>Accuracy</button></nav><div class="app-bar-tools"><button class="focus-chip" id="focusChip" type="button" hidden title="Clear driver focus (Esc)">Focus <b id="focusLabel"></b><span aria-hidden="true">×</span></button><details class="workshop"><summary data-dest-summary="workshop">Workshop</summary><div class="workshop-menu"><button class="workshop-item" data-go="data"><span data-icon="sliders"></span>Data sources</button><button class="workshop-item" data-go="historical"><span data-icon="folder"></span>Historical data</button><button class="workshop-item" data-go="training"><span data-icon="trend"></span>Model training</button><button class="workshop-item" data-go="settings"><span data-icon="gear"></span>Settings</button><a class="workshop-item" href="centre.html"><span data-icon="cube"></span>Simulink &amp; Discord tools ↗</a></div></details><div class="workspace-status" title="Local workspace"><small id="sidebarSeason">Loading season</small><span class="status-dot" id="runDot"></span></div></div></header><nav class="sub-nav" aria-label="Section"><div class="nav-group" data-dest="weekend"><button class="nav-item active" data-view="hub"><span data-icon="flag"></span>Overview</button><button class="nav-item" data-view="setup"><span data-icon="calendar"></span>Race setup</button><button class="nav-item" data-view="practice"><span data-icon="clock"></span>Practice</button><button class="nav-item" data-view="quali"><span data-icon="flag"></span>Qualifying</button><button class="nav-item" data-view="weather"><span data-icon="sun"></span>Weather &amp; risk</button><button class="nav-item" data-view="track"><span data-icon="track"></span>Track map</button></div><div class="nav-group" data-dest="predict" hidden><button class="nav-item" data-view="dashboard"><span data-icon="table"></span>Results</button><button class="nav-item" data-view="signals"><span data-icon="network"></span>Model signals</button><button class="nav-item" data-view="reliability"><span data-icon="gauge"></span>Reliability</button><button class="nav-item" data-view="strategy"><span data-icon="wheel"></span>Tyre strategy</button></div><div class="nav-group" data-dest="fantasy" hidden><button class="nav-item" data-view="fantasy"><span data-icon="shirt"></span>Fantasy</button></div><div class="nav-group" data-dest="replay" hidden><button class="nav-item" data-view="replay"><span data-icon="play"></span>Session replay</button><button class="nav-item" data-view="review"><span data-icon="check"></span>Race review</button></div><div class="nav-group" data-dest="championship" hidden><button class="nav-item" data-view="championship"><span data-icon="trophy"></span>Championship</button></div><div class="nav-group" data-dest="drivers" hidden><button class="nav-item" data-view="drivers"><span data-icon="car"></span>Drivers</button></div><div class="nav-group" data-dest="lab" hidden><button class="nav-item" data-view="scenario"><span data-icon="sliders"></span>What if</button><button class="nav-item" data-view="compare"><span data-icon="trend"></span>Compare runs</button><button class="nav-item" data-view="nextforecast"><span data-icon="cube"></span>Freeze a forecast</button><button class="nav-item" data-view="research"><span data-icon="trend"></span>Research</button></div><div class="nav-group" data-dest="accuracy" hidden><button class="nav-item" data-view="accuracy"><span data-icon="check"></span>Accuracy</button></div><div class="nav-group" data-dest="workshop" hidden><button class="nav-item" data-view="data"><span data-icon="sliders"></span>Data sources</button><button class="nav-item" data-view="historical"><span data-icon="folder"></span>Historical data</button><button class="nav-item" data-view="training"><span data-icon="trend"></span>Model training</button><button class="nav-item" data-view="settings"><span data-icon="gear"></span>Settings</button></div></nav>
 <main class="main">
@@ -146,10 +146,20 @@
 <details id="fantasyDecisionHistory" hidden><summary>Saved decisions and actual scores</summary><div id="fantasyDecisionResults" class="table-wrap"></div></details></section>
 <section class="panel fantasy-strategy" aria-labelledby="fantasyStrategyTitle">
 <div class="panel-header">
-<div><h2 id="fantasyStrategyTitle">Fantasy Strategy Centre</h2><p class="panel-subtitle">Explore up to three rounds. Planning here never changes your lineup or saved decisions.</p></div>
+<div><h2 id="fantasyStrategyTitle">Fantasy Strategy Centre</h2><p class="panel-subtitle">Plan up to three rounds of transfers and review chips for the rest of the season. Your lineup and saved decisions stay unchanged.</p></div>
 <div class="actions"><button type="button" id="fantasyStrategyExample">Historical example</button><button type="button" class="primary" id="fantasyStrategyRun">Plan my team</button></div>
 </div>
+<div class="strategy-controls">
+<label for="fantasyStrategyModel">Points model
+<select id="fantasyStrategyModel" aria-describedby="fantasyDirectHint">
+<option value="baseline">Baseline</option>
+<option value="direct">Direct Fantasy · example only</option>
+<option value="form">Historical form · example only</option>
+<option value="hybrid">50:50 hybrid · example only</option>
+</select></label>
 <fieldset id="fantasyStrategyUsed"><legend>Mark chips already used · this session only</legend></fieldset>
+</div>
+<p class="footnote" id="fantasyDirectHint" hidden>Choose Historical example to try this model. The hybrid gives equal weight to Direct Fantasy and historical form. Switch to Baseline to plan your team.</p>
 <p class="footnote" id="fantasyStrategyStatus" role="status">Enter a held team with a 2× driver and clear asset restrictions, or explore a synthetic historical team.</p>
 <div id="fantasyStrategyResult" hidden>
 <div class="strategy-summary"><strong id="fantasyStrategySource"></strong><span id="fantasyStrategyConfidence"></span></div>
@@ -159,9 +169,39 @@
 <h3 id="fantasyStrategyAdvice"></h3>
 <p class="footnote">Chip gains compare this round with the one-week optimiser. The reserve estimates the value of saving the chip.</p>
 <div id="fantasyStrategyChips"></div>
+<h3>Remaining season · chip calendar</h3>
+<p class="footnote" id="fantasyCalendarNote"></p>
+<ol id="fantasyChipCalendar"></ol>
 <details><summary>Opening round alternatives</summary><div id="fantasyStrategyAlternatives" class="table-wrap"></div></details>
 <details><summary>Price projections by asset</summary><div id="fantasyStrategyPrices" class="table-wrap"></div></details>
 </div>
+<section id="seasonCompare" aria-labelledby="seasonStudyHeading">
+<div class="panel-header"><h3 id="seasonStudyHeading">Strategy and forecast comparison</h3>
+<button type="button" id="seasonStudyToggle" aria-controls="seasonStudyBody" aria-expanded="false">Explore seasons</button></div>
+<p class="footnote" role="status" id="seasonStudyStatus">Compare historical lineups, forecast errors and 2027 results. Your team stays unchanged.</p>
+<div id="seasonStudyBody" hidden></div>
+</section>
+<section id="fantasyResearch" aria-labelledby="fantasyResearchTitle">
+<div class="panel-header"><h3 id="fantasyResearchTitle">Model performance and confidence</h3>
+<button id="fantasyResearchToggle" type="button" aria-controls="fantasyResearchReport" aria-expanded="false">Compare results</button></div>
+<p class="footnote" id="fantasyResearchStatus" role="status">Review historical experiments and their limits without changing your lineup or live forecasts.</p>
+<div id="fantasyResearchReport" class="strategy-report" hidden></div>
+</section>
+<section id="validation2027" aria-labelledby="validation2027Title">
+<div class="panel-header"><h3 id="validation2027Title">2027 shadow validation</h3>
+<button id="validation2027Refresh" type="button" aria-controls="validation2027Report">Refresh validation</button></div>
+<p class="footnote">Compare PRE, FP2, qualifying and Fantasy results from saved forecasts. Refresh reads local evidence only and leaves live models and scheduling unchanged.</p>
+<p class="footnote" id="validation2027Status" role="status"></p>
+<div id="validation2027Report" class="strategy-report" hidden></div>
+</section>
+<section id="fantasyOpener" aria-labelledby="fantasyOpenerTitle">
+<div class="panel-header"><h3 id="fantasyOpenerTitle">2027 opener readiness</h3><button id="fantasyOpenerRefresh" type="button">View archived audit</button></div>
+<p class="footnote" id="fantasyOpenerStatus" role="status">Read-only snapshot. The audit reflects conditions at the time it was recorded.</p>
+<div id="fantasyOpenerReport" hidden>
+<p id="fantasyOpenerSummary" class="footnote"></p>
+<dl id="fantasyOpenerChecks" class="definition-list fantasy-readiness"></dl>
+</div>
+</section>
 </section>
 <details class="panel fantasy-evidence" id="fantasySeasonEvidence">
 <summary>Season evidence</summary>
@@ -461,7 +501,7 @@
             </div>
           </section>
         </section>
-</main></div><script src="bridge.js"></script><script src="tyre-strategy.js"></script><script src="app.js?v=20261024"></script><script src="historical.js"></script><script src="theatre-model.js"></script><script src="circuit.js"></script><script src="theatre.js"></script><script src="replay.js"></script><script src="training.js"></script><script src="pc-runs.js"></script><script src="fantasy.js"></script><script src="championship.js"></script><script src="comparison.js"></script><script src="workbench.js"></script>
+</main></div><script src="bridge.js"></script><script src="tyre-strategy.js"></script><script src="app.js?v=20261024"></script><script src="historical.js"></script><script src="theatre-model.js"></script><script src="circuit.js"></script><script src="theatre.js"></script><script src="replay.js"></script><script src="training.js"></script><script src="pc-runs.js"></script><script src="fantasy.js"></script><script src="season-comparison.js"></script><script src="championship.js"></script><script src="comparison.js"></script><script src="workbench.js"></script>
 <script src="forecast.js"></script>
 <script src="insights.js"></script>
 <script src="research.js"></script>

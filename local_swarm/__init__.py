@@ -1,0 +1,1 @@
+"""Local-first, review-only workers for bounded project tasks."""

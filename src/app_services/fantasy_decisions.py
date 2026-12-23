@@ -692,6 +692,10 @@ def comparison(local, market_workspace, plan, save_token=None, *, now=None, requ
     starting = _starting_snapshots(local, data['weekend'], now)
     saved_team = starting.get(plan.get('team_slot'))
     readiness = _readiness(data, plan, saved_team, now)
+    quoted_at = instant(data.get('quote_time'))
+    expires_at = quoted_at + MARKET_REFRESH_INTERVAL if quoted_at else None
+    if require_fresh and readiness['prices'] != 'fresh':
+        readiness['can_save'] = False
     token = None
     if data['lineups']:
         event = data['weekend']
@@ -724,12 +728,22 @@ def comparison(local, market_workspace, plan, save_token=None, *, now=None, requ
         else:
             if not token or save_token != token:
                 raise ValueError('The comparison changed or team lock passed. Refresh before saving.')
+            if require_fresh:
+                # Optimisation can outlast a market refresh or a save from another window.
+                latest_rows, latest_index, _ = history(market_workspace)
+                if (latest_index.get('captures', {}).get(capture_key, {}) != market
+                        or _week_rows(latest_rows, event) != _week_rows(rows, event)):
+                    raise ValueError('The market changed. Refresh before saving.')
+                latest_team = _starting_snapshots(local, event, utc_now()).get(plan.get('team_slot'))
+                if latest_team != saved_team:
+                    raise ValueError('The starting team changed. Refresh before saving.')
             saved_at = utc_now()
             if saved_at >= instant(data['weekend']['lock']) or _weekend(market_workspace, saved_at) != data['weekend']:
                 raise ValueError('The Fantasy deadline changed or team lock passed. Refresh before saving.')
             if save_by is not None and saved_at > save_by:
                 save_status = 'missed_cutoff'
-            elif require_fresh and saved_at - instant(data['quote_time']) >= MARKET_REFRESH_INTERVAL:
+            elif require_fresh and (not readiness['can_save'] or not quoted_at <= saved_at < expires_at):
+                readiness.update(can_save=False, prices='stale')
                 save_status = 'stale_prices'
             else:
                 save_status = _save_comparison(path, {**data, 'readiness': readiness,
@@ -753,6 +767,7 @@ def comparison(local, market_workspace, plan, save_token=None, *, now=None, requ
             continue
     saved.sort(key=lambda record: instant(record['saved_at']), reverse=True)
     return {**data, 'readiness': readiness, 'save_status': save_status, 'save_token': token,
+            'quote_expires_at': expires_at.isoformat() if expires_at else None,
             'saved': saved[:8], 'archived_review': _archived_review(market_workspace)}
 
 

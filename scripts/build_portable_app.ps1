@@ -29,6 +29,7 @@ if (Test-Path -LiteralPath $ReleasePath) {
     --name $Name `
     --workpath $WorkPath `
     --add-data "config\default_run_config.json;config" `
+    --add-data "data\season_reference\2027.json;data\season_reference" `
     --add-data "data\fantasy_prices.csv;data" `
     --add-data "data\team_power_units.csv;data" `
     --add-data "data\track_profiles.csv;data" `

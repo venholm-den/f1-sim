@@ -133,14 +133,30 @@ function renderFantasySummary(data, keepDefault) {
   $('fantasySpend').textContent=best ? `$${best.cost.toFixed(1)}m of $${budget.toFixed(1)}m` : 'No team yet';
   renderRiskReward(data);
 }
+function clearFantasyScenario(message) {
+  fantasyPicker.request++;
+  fantasyPicker.best=null;
+  $('fantasyBestTeam').replaceChildren();
+  $('fantasyAlternatives').replaceChildren();
+  $('fantasyAnswers').hidden=true;
+  $('fantasyScatter').innerHTML='<div class="empty">Pick a team to compare drivers.</div>';
+  $('fantasySpend').textContent='No team yet';
+  $('fantasySpendFill').style.width='0';
+  $('fantasyPickStatus').textContent=message;
+  renderFantasyPool();
+}
+
 async function pickFantasyTeam() {
-  const request=++fantasyPicker.request;
+  clearFantasyScenario('Scoring every legal team…');
+  const request=fantasyPicker.request;
   const plan=fantasyPlan();
-  $('fantasyPickStatus').textContent='Scoring every legal team…';
   let data;
   try { data=await api().fantasy_team(pickerSettings(), plan.budget, plan.boost, plan.include, plan.exclude,
     plan.current, plan.bank, plan.free_transfers, plan.held_boost); }
-  catch(error) { if(request!==fantasyPicker.request)return;$('fantasyBestTeam').innerHTML='';renderTable('fantasyAlternatives',{columns:[],rows:[]});$('fantasyAnswers').hidden=true;$('fantasyScatter').innerHTML='<div class="empty">Pick a team to compare drivers.</div>';$('fantasySpend').textContent='No team yet';$('fantasySpendFill').style.width='0';$('fantasyPickStatus').textContent=String(error?.message||error).replace(/^Error:\s*/,'');return; }
+  catch(error) {
+    if(request===fantasyPicker.request)clearFantasyScenario(String(error?.message||error).replace(/^Error:\s*/,''));
+    return;
+  }
   if(request!==fantasyPicker.request)return;
   fantasyPicker.pool={drivers:data.drivers,constructors:data.constructors};fantasyPicker.best=data.teams[0];
   renderFantasyPool();
@@ -162,7 +178,7 @@ function fantasyPlan() {
   };
 }
 
-const fantasyDecision={request:0, token:null, plan:null, saving:false};
+const fantasyDecision={request:0, token:null, plan:null, saving:false, deadline:0, expiry:null};
 const fantasyDate=new Intl.DateTimeFormat('en-GB',{
   day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZoneName:'short',
 });
@@ -477,6 +493,9 @@ function renderFantasyDecision(data) {
     ? `Gain uses the ${data.primary_stage} forecast. Chance is the share of ${comparison.sample_size.toLocaleString('en-GB')} simulations that beat Keep after transfer costs.`
     : 'Win chances require a forecast with saved simulation draws.';
   renderTransferRisk(data);
+}
+
+function renderDecisionHistory(data) {
   $('fantasyDecisionHistory').hidden=!data.saved.length;
   const results=data.saved.flatMap(record=>Object.entries(record.lineups).map(([name,lineup])=>({
     Weekend:record.weekend.event,Team:record.team_name||record.team_slot||'—',Saved:decisionTime(record.saved_at),
@@ -488,42 +507,90 @@ function renderFantasyDecision(data) {
   renderFantasyReplay(data.archived_review);
 }
 
+function invalidateDecision(message) {
+  clearTimeout(fantasyDecision.expiry);
+  fantasyDecision.request++;
+  fantasyDecision.token=null;
+  fantasyDecision.plan=null;
+  fantasyDecision.deadline=0;
+  $('fantasyDecisionSave').disabled=true;
+  $('fantasyDecisionDeadline').textContent='';
+  $('fantasyDecisionStatus').textContent=message;
+  $('fantasyReadiness').replaceChildren();
+  $('fantasyDecisionTable').replaceChildren();
+  $('fantasyRiskFilters').oninput=null;
+  $('fantasyTransferRiskRows').replaceChildren();
+  for(const id of ['fantasyDecisionTable','fantasyKeepNote','fantasyTransferRisk','fantasyStability','fantasySprintDefault']){
+    $(id).hidden=true;
+  }
+}
+
+function expireDecision() {
+  const message='Market or deadline expired. Refresh before comparing.';
+  invalidateDecision(message);
+  if(strategyState.mode==='current')resetStrategy(message);
+}
+
+function watchDecision(request) {
+  if(request!==fantasyDecision.request)return;
+  const remaining=fantasyDecision.deadline-Date.now();
+  if(!(remaining>0))return expireDecision();
+  fantasyDecision.expiry=setTimeout(()=>watchDecision(request),Math.min(remaining,86400000));
+}
+
+function weekendKey(weekend) {
+  return weekend ? [weekend.season,weekend.round,weekend.lock].join('/') : '';
+}
+
 async function refreshFantasyDecision(save=false) {
-  if(fantasyDecision.saving)return;
+  if(startingTeam.loading || (save && fantasyDecision.saving))return;
   const plan=fantasyPlan();
   const encoded=JSON.stringify(plan);
-  if(save && (!fantasyDecision.token || encoded!==fantasyDecision.plan))return;
-  const request=++fantasyDecision.request;
   const token=save?fantasyDecision.token:null;
-  fantasyDecision.saving=save;
-  if(encoded!==fantasyDecision.plan)$('fantasyTransferRisk').hidden=true;
-  $('fantasyDecisionSave').disabled=true;
-  $('fantasyStability').hidden=true;
-  $('fantasyDecisionStatus').textContent=save?'Saving decision…':'Checking pre-lock forecasts…';
+  if(save && (!token || encoded!==fantasyDecision.plan))return invalidateDecision('Team changed. Refresh before saving.');
+  if(save && !(Date.now()<fantasyDecision.deadline))return expireDecision();
+  invalidateDecision(save?'Saving decision…':'Checking pre-lock forecasts…');
+  const request=fantasyDecision.request;
+  if(save)fantasyDecision.saving=true;
   try {
     const data=await api().fantasy_decision(plan,token);
     if(request!==fantasyDecision.request)return;
+    if(encoded!==JSON.stringify(fantasyPlan()))return invalidateDecision('Team changed. Refresh before comparing.');
+    renderDecisionHistory(data);
+    if(weekendKey(data.weekend)!==weekendKey(startingTeam.weekend)){
+      startingTeam.loaded=false;
+      $('fantasyStartingSave').disabled=true;
+      if(strategyState.mode==='current')resetStrategy('Weekend changed. Reload Fantasy.');
+      return invalidateDecision('Weekend changed. Reopen Fantasy to load the new starting team.');
+    }
+    if(Object.keys(data.lineups).length || data.save_token){
+      const deadline=Math.min(Date.parse(data.weekend?.lock),Date.parse(data.quote_expires_at));
+      if(!startingTeam.loaded || !data.weekend?.open || data.readiness?.prices!=='fresh' ||
+         !(Date.parse(data.quote_time)<=Date.now()) || !(deadline>Date.now()))return expireDecision();
+      fantasyDecision.deadline=deadline;
+      watchDecision(request);
+      if(request!==fantasyDecision.request)return;
+    }
     renderFantasyDecision(data);
-    if(encoded!==JSON.stringify(fantasyPlan()))$('fantasyTransferRisk').hidden=true;
     fantasyDecision.token=data.save_token;
     fantasyDecision.plan=encoded;
     $('fantasyDecisionSave').disabled=!data.save_token;
   } catch(error) {
     if(request!==fantasyDecision.request)return;
     if(strategyState.mode==='current')resetStrategy('Could not verify the current market. Run the plan again.');
-    $('fantasyTransferRisk').hidden=true;
-    $('fantasyDecisionStatus').textContent=String(error?.message||error).replace(/^Error:\s*/,'');
+    invalidateDecision(String(error?.message||error).replace(/^Error:\s*/,''));
   } finally {
     if(save)fantasyDecision.saving=false;
   }
 }
 
 const myTeamKey='f1sim.fantasy.myTeam';
-const startingTeam={slot:'T1', selected:false, drafts:{}, assets:new Map(), saved:{}, weekend:null, loaded:false, saving:false};
+const startingTeam={slot:'T1', selected:false, drafts:{}, assets:new Map(), saved:{}, weekend:null, loaded:false, loading:false, saving:false, request:0, expiry:null};
 const startingDate=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London',timeZoneName:'short'});
 
 function storeFantasyDrafts() {
-  try { localStorage.setItem(myTeamKey,JSON.stringify({slot:startingTeam.slot,drafts:startingTeam.drafts})); } catch { /* storage blocked */ }
+  if(!startingTeam.weekend)return;
+  try { localStorage.setItem(myTeamKey+'/'+weekendKey(startingTeam.weekend),JSON.stringify({slot:startingTeam.slot,drafts:startingTeam.drafts})); } catch { /* storage blocked */ }
 }
 
 function saveMyFantasyTeam() {
@@ -548,8 +615,8 @@ function renderStartingRoster(selectedBoost=$('fantasyHeldBoost').value) {
   warning.textContent=startingTeam.assets.size && missing.length ? `Missing from the official market: ${missing.join(', ')}.` :
     inactive.length ? `Inactive: ${inactive.join(', ')}. You can save this lineup. Transfer comparison needs a replacement rule.` : '';
   warning.hidden=!warning.textContent;
-  $('fantasyStartingSave').disabled=startingTeam.saving || !startingTeam.weekend?.open ||
-    Date.now()>=Date.parse(startingTeam.weekend.lock) || new Set(codes).size!==7 || codes.length!==7 || missing.length>0 ||
+  $('fantasyStartingSave').disabled=startingTeam.saving || !startingTeam.loaded || !startingTeam.weekend?.open ||
+    !(Date.now()<Date.parse(startingTeam.weekend.lock)) || new Set(codes).size!==7 || codes.length!==7 || missing.length>0 ||
     drivers.length!==5 || !currentBoost.value || numeric($('fantasyBank').value)===null || Number($('fantasyBank').value)<0 ||
     numeric($('fantasyFree').value)===null || !Number.isInteger(Number($('fantasyFree').value)) || Number($('fantasyFree').value)<0;
 }
@@ -580,24 +647,63 @@ function applyStartingTeam(data) {
   }
 }
 
+function watchStartingLock() {
+  clearTimeout(startingTeam.expiry);
+  if(!startingTeam.weekend?.open)return;
+  const remaining=Date.parse(startingTeam.weekend.lock)-Date.now();
+  if(remaining>0){
+    startingTeam.expiry=setTimeout(watchStartingLock,Math.min(remaining,86400000));
+    return;
+  }
+  $('fantasyStartingSave').disabled=true;
+  $('fantasyStartingDeadline').textContent=startingTeam.weekend.event+' · Team locked';
+}
+
 async function openFantasyPicker() {
+  const request=++startingTeam.request;
+  startingTeam.loading=true;
+  fantasyPicker.pool=null;
+  clearFantasyScenario('Checking weekend…');
+  invalidateDecision('Checking weekend…');
+  const fields=['fantasyTeamSlot','fantasyCurrent','fantasyBank','fantasyFree','fantasyHeldBoost'];
+  fields.forEach(id=>$(id).disabled=true);
+  $('fantasyStartingSave').disabled=true;
   try {
     const data=await api().fantasy_starting_team();
-    const sameEvent=startingTeam.loaded && startingTeam.weekend?.lock===data.weekend?.lock;
+    if(request!==startingTeam.request)return;
+    const sameEvent=startingTeam.loaded && weekendKey(startingTeam.weekend)===weekendKey(data.weekend);
     applyStartingTeam(data);
+    startingTeam.loaded=true;
     if(!sameEvent) {
+      resetStrategy('Weekend changed. Run the plan again.');
+      fantasyPicker.choices={};
+      strategyState.used={};
+      $('fantasyStrategyUsed').querySelectorAll('input').forEach(el=>el.checked=false);
+      loadMyFantasyTeam();
       if(!startingTeam.selected && !startingTeam.drafts.T1?.team && data.saved.T2 && !data.saved.T1)startingTeam.slot='T2';
       loadStartingSlot();
     } else renderStartingRoster();
-    startingTeam.loaded=true;
+    watchStartingLock();
   } catch(error) {
+    if(request!==startingTeam.request)return;
+    startingTeam.loaded=false;
     $('fantasyStartingStatus').textContent=String(error?.message||error).replace(/^Error:\s*/,'');
+    resetStrategy('Could not verify the starting team.');
+    invalidateDecision('Could not load the starting team. Reopen Fantasy to retry.');
+    return;
+  } finally {
+    if(request===startingTeam.request){
+      startingTeam.loading=false;
+      fields.forEach(id=>$(id).disabled=false);
+    }
   }
   await Promise.all([pickFantasyTeam(),refreshFantasyDecision()]);
 }
 
 async function saveStartingTeam() {
-  if($('fantasyStartingSave').disabled)return;
+  if($('fantasyStartingSave').disabled || !(Date.now()<Date.parse(startingTeam.weekend?.lock)))return;
+  const request=startingTeam.request;
+  invalidateDecision('Saving starting team…');
   const slot=startingTeam.slot;
   const plan={...fantasyPlan(),held_boost:$('fantasyHeldBoost').value};
   const draft=startingTeam.drafts[slot];
@@ -605,6 +711,7 @@ async function saveStartingTeam() {
   renderStartingRoster();
   try {
     const data=await api().fantasy_starting_team(slot,plan,startingTeam.weekend);
+    if(request!==startingTeam.request || weekendKey(data.weekend)!==weekendKey(startingTeam.weekend))return;
     applyStartingTeam(data);
     if(startingTeam.drafts[slot]===draft) {
       delete startingTeam.drafts[slot];
@@ -613,6 +720,8 @@ async function saveStartingTeam() {
     }
     await refreshFantasyDecision();
   } catch(error) {
+    if(request!==startingTeam.request)return;
+    invalidateDecision('Starting team could not be saved. Refresh before comparing.');
     if(startingTeam.slot===slot)$('fantasyStartingStatus').textContent=String(error?.message||error).replace(/^Error:\s*/,'');
   } finally {
     startingTeam.saving=false;
@@ -622,9 +731,12 @@ async function saveStartingTeam() {
 
 function loadMyFantasyTeam() {
   try {
-    const saved=JSON.parse(localStorage.getItem(myTeamKey)||'null');
+    startingTeam.drafts={};
+    startingTeam.selected=false;
+    startingTeam.slot='T1';
+    if(!startingTeam.weekend)return;
+    const saved=JSON.parse(localStorage.getItem(myTeamKey+'/'+weekendKey(startingTeam.weekend))||'null');
     if(saved?.drafts){startingTeam.drafts=saved.drafts;startingTeam.slot=saved.slot==='T2'?'T2':'T1';startingTeam.selected=true;}
-    else if(saved?.team)startingTeam.drafts.T1=saved;
   } catch { /* storage blocked */ }
 }
 const strategyChipNames={
@@ -638,7 +750,7 @@ const strategyReasons={
   needs_aligned_simulated_scores:'Requires matched driver scores from the same simulated races.',
   needs_per_category_scoring:'Requires a simulation breakdown by scoring category.',
 };
-const strategyState={request:0, mode:null, expiry:null, source:null, used:{}};
+const strategyState={request:0, mode:null, expiry:null, source:null, pendingEvidence:null, used:{}};
 const strategyMoney=value=>Number.isFinite(value)?`$${value.toFixed(1)}m`:'—';
 const strategyBoost=team=>[team.boost && '2× '+team.boost,team.triple && '3× '+team.triple].filter(Boolean).join(' · ') || '—';
 const strategyMoves=team=>team.transfers_in.length
@@ -687,17 +799,147 @@ function strategyCards(data) {
   return {steps,chips};
 }
 
+function renderChipCalendar(calendar) {
+  const rows=Array.isArray(calendar)?calendar:[];
+  $('fantasyCalendarNote').textContent=rows.length
+    ? 'Advisory only. This plan compares all remaining rounds using estimated gains. It can differ from the opening round suggestion above.'
+    : 'No season calendar available for this plan.';
+  $('fantasyChipCalendar').innerHTML=rows.map(({round,event,sprint,chip,gain})=>{
+    const review=chip==='final_fix';
+    const play=chip && !review && Number.isFinite(gain);
+    const name=strategyChipNames[chip] || chip;
+    const action=review?'Review Final Fix after qualifying':play?name:chip?'Reassess '+name:'Hold';
+    const points=play?' · '+signedPoints(gain):'';
+    return `<li data-play="${Boolean(play)}">R${escapeHtml(round)} · ${escapeHtml(event)}${sprint?' · Sprint':''}
+      <strong>${escapeHtml(action+points)}</strong></li>`;
+  }).join('');
+}
+
+async function checkFantasyOpener() {
+  const button=$('fantasyOpenerRefresh');
+  if(button.disabled)return;
+  button.disabled=true;
+  const status=$('fantasyOpenerStatus');
+  const report=$('fantasyOpenerReport');
+  report.hidden=true;
+  status.textContent='Loading archived 2027 evidence…';
+  try {
+    const data=await api().fantasy_readiness();
+    if(data?.season!==2027 || !Array.isArray(data.checks) || !data.checks.length ||
+        !Number.isFinite(Date.parse(data.checked_at))) {
+      status.textContent=data?.message || '2027 readiness evidence is unavailable.';
+      return;
+    }
+    const passed=data.checks.filter(row=>row.passed===true).length;
+    const stamp=new Date(data.checked_at).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'});
+    status.textContent=[`Archived ${stamp} UTC`,`${passed} of ${data.checks.length} checks passed`,data.message].filter(Boolean).join(' · ');
+    $('fantasyOpenerSummary').textContent=`${data.opener} · ${data.rounds} rounds · ${data.sprints} Sprints · ${data.drivers} drivers · ${data.teams} teams`;
+    $('fantasyOpenerChecks').innerHTML=data.checks.map(({name,passed,detail})=>
+      `<div><dt>${escapeHtml(name)}</dt><dd data-pass="${passed===true}">${escapeHtml(detail || (passed===true?'Passed':'Pending'))}</dd></div>`).join('');
+    report.hidden=false;
+  } catch {
+    status.textContent='Unable to load the archived 2027 audit. Check the project workspace and retry.';
+  } finally {
+    button.disabled=false;
+  }
+}
+
+function validStrategySections(data) {
+  return Array.isArray(data?.sections) && data.sections.length && data.sections.every(section=>
+    section?.title && Array.isArray(section.rows) && section.rows.length &&
+    section.rows.every(row=>row?.name && row.value!=null && row.value!==''));
+}
+
+function renderStrategySections(report,data) {
+  report.innerHTML=data.sections.map(({title,note,rows})=>
+    `<article><h4>${escapeHtml(title)}</h4><dl>${rows.map(({name,value,detail})=>
+      `<div><dt>${escapeHtml(name)}</dt><dd>${escapeHtml(value)}</dd>${detail?`<dd>${escapeHtml(detail)}</dd>`:''}</div>`
+    ).join('')}</dl>${note?`<p class="footnote">${escapeHtml(note)}</p>`:''}</article>`
+  ).join('');
+}
+
+async function refreshValidation2027() {
+  const button=$('validation2027Refresh');
+  if(button.disabled)return;
+  const status=$('validation2027Status');
+  const report=$('validation2027Report');
+  button.disabled=true;
+  report.hidden=true;
+  report.innerHTML='';
+  status.textContent='Checking local forecast results…';
+  try {
+    const data=await api().validation_2027();
+    if(!Number.isFinite(Date.parse(data?.checked_at)) || !Array.isArray(data?.sections)) {
+      status.textContent='Validation evidence is unavailable. Check the workspace and retry.';
+      return;
+    }
+    const stamp=new Date(data.checked_at).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'});
+    if(!data.sections.length) {
+      status.textContent=`Checked ${stamp} UTC · ${data.message || 'No 2027 captures yet.'}`;
+      return;
+    }
+    if(!validStrategySections(data)) {
+      status.textContent='Validation report is incomplete. Check the workspace and retry.';
+      return;
+    }
+    renderStrategySections(report,data);
+    status.textContent=[`Checked ${stamp} UTC`,data.message].filter(Boolean).join(' · ');
+    report.hidden=false;
+  } catch {
+    status.textContent='Could not read validation evidence. Try again.';
+  } finally {
+    button.disabled=false;
+  }
+}
+
+async function toggleFantasyResearch() {
+  const button=$('fantasyResearchToggle');
+  const report=$('fantasyResearchReport');
+  const status=$('fantasyResearchStatus');
+  if(button.disabled)return;
+  if(!report.hidden) {
+    report.hidden=true;
+    button.ariaExpanded='false';
+    button.textContent='Compare results';
+    return;
+  }
+  button.disabled=true;
+  status.textContent='Loading historical comparisons…';
+  try {
+    const data=await api().fantasy_research();
+    if(!validStrategySections(data)) {
+      status.textContent=data?.message || 'Historical comparisons are unavailable.';
+      return;
+    }
+    renderStrategySections(report,data);
+    status.textContent=data.message || 'Historical results only. Live forecasts are unchanged.';
+    report.hidden=false;
+    button.ariaExpanded='true';
+    button.textContent='Hide results';
+  } catch {
+    status.textContent='Could not load historical comparisons. Try again.';
+  } finally {
+    button.disabled=false;
+  }
+}
+
+const strategyModelNames={
+  baseline:'Baseline', direct:'Direct Fantasy (experimental)',
+  hybrid:'50:50 hybrid (experimental)', form:'Historical form (experimental)'
+};
+
 function renderStrategy(data) {
   const source=$('fantasyStrategySource');
   source.parentElement.dataset.example=String(data.example);
   source.textContent=[data.example?'Historical example · synthetic team':'Current team '+$('fantasyTeamSlot').value,
-    data.season,data.stage,data.lock?'Lock '+decisionTime(data.lock):''].filter(Boolean).join(' · ');
-  $('fantasyStrategyConfidence').textContent=[data.quote_time?'Prices captured '+decisionTime(data.quote_time):'',data.confidence].filter(Boolean).join(' · ');
+    data.season,data.stage,strategyModelNames[data.model ?? 'baseline'],data.lock?'Lock '+decisionTime(data.lock):''].filter(Boolean).join(' · ');
+  $('fantasyStrategyConfidence').textContent=[data.model_note,data.quote_time?'Prices captured '+decisionTime(data.quote_time):'',data.confidence].filter(Boolean).join(' · ');
   $('fantasyStrategyAdvice').textContent=data.recommended
     ? 'Chip option · '+strategyChipNames[data.recommended] : 'Chip options · no chip suggested';
   const {steps,chips}=strategyCards(data);
   $('fantasyStrategySteps').innerHTML=steps;
   $('fantasyStrategyChips').innerHTML=chips;
+  renderChipCalendar(data.calendar);
   const {alternatives,prices}=strategyTables(data);
   renderTable('fantasyStrategyAlternatives',{columns:Object.keys(alternatives[0]||{}),rows:alternatives},{sortable:false});
   renderTable('fantasyStrategyPrices',{columns:Object.keys(prices[0]||{}),rows:prices});
@@ -709,6 +951,7 @@ function resetStrategy(message='Inputs changed. Run the plan again.') {
   strategyState.request++;
   strategyState.mode=null;
   strategyState.source=null;
+  strategyState.pendingEvidence=null;
   clearTimeout(strategyState.expiry);
   $('fantasyStrategyResult').hidden=true;
   $('fantasyStrategyStatus').textContent=message;
@@ -717,8 +960,14 @@ function resetStrategy(message='Inputs changed. Run the plan again.') {
 function checkStrategyEvidence(data) {
   if(strategyState.mode!=='current')return;
   const source=strategyState.source;
-  if(source && (!data.weekend?.open || source.lock!==data.weekend.lock || data.readiness?.prices==='stale' ||
-      source.quote_time!==data.quote_time || source.job_id!==data.projections?.[data.primary_stage]?.job_id)) {
+  // A refreshed comparison may arrive while the rolling planner is still computing.
+  if(!source){
+    strategyState.pendingEvidence=data;
+    return;
+  }
+  if(!data.weekend?.open || source.lock!==data.weekend.lock ||
+      (data.readiness && data.readiness.prices!=='fresh') ||
+      source.quote_time!==data.quote_time || source.job_id!==data.projections?.[data.primary_stage]?.job_id) {
     resetStrategy('Forecast, market or deadline changed. Run the plan again.');
   }
 }
@@ -732,10 +981,13 @@ async function runStrategy(mode) {
   const plan=fantasyPlan();
   const used=Array.from($('fantasyStrategyUsed').querySelectorAll('input:checked'),el=>el.value);
   try {
-    const data=await api().fantasy_strategy(plan,used,mode);
+    const model=$('fantasyStrategyModel').value || 'baseline';
+    const data=await api().fantasy_strategy(plan,used,mode,model);
     if(request!==strategyState.request)return;
-    if(JSON.stringify(plan)!==JSON.stringify(fantasyPlan()))return resetStrategy();
+    if(JSON.stringify(plan)!==JSON.stringify(fantasyPlan()) ||
+       model!==($('fantasyStrategyModel').value || 'baseline'))return resetStrategy();
     if(!data.ready)return resetStrategy(data.message || 'Strategy unavailable for this team.');
+    if((data.model ?? 'baseline')!==model)return resetStrategy('The selected points model is unavailable.');
     if(Boolean(data.example)!==(mode==='example'))return resetStrategy('Unexpected strategy source.');
     if(!data.example) {
       const expire=()=>{
@@ -747,6 +999,11 @@ async function runStrategy(mode) {
       expire();
       if(request!==strategyState.request)return;
       strategyState.source={lock:data.lock,job_id:data.job_id,quote_time:data.quote_time};
+      if(strategyState.pendingEvidence){
+        checkStrategyEvidence(strategyState.pendingEvidence);
+        strategyState.pendingEvidence=null;
+        if(request!==strategyState.request)return;
+      }
     }
     renderStrategy(data);
     status.textContent=data.message || 'Review the opening round before making changes.';
@@ -756,6 +1013,18 @@ async function runStrategy(mode) {
 }
 
 function initStrategy() {
+  const model=$('fantasyStrategyModel');
+  const updateModel=()=>{
+    const exampleOnly=(model.value || 'baseline')!=='baseline';
+    $('fantasyStrategyRun').disabled=exampleOnly;
+    $('fantasyDirectHint').hidden=!exampleOnly;
+    resetStrategy();
+  };
+  updateModel();
+  model.addEventListener('change',updateModel);
+  $('fantasyOpenerRefresh').addEventListener('click',checkFantasyOpener);
+  $('validation2027Refresh').addEventListener('click',refreshValidation2027);
+  $('fantasyResearchToggle').addEventListener('click',toggleFantasyResearch);
   const field=$('fantasyStrategyUsed');
   field.insertAdjacentHTML('beforeend',Object.entries(strategyChipNames).map(([key,label])=>
     `<label><input type="checkbox" value="${key}"> ${label}</label>`).join(''));
@@ -769,14 +1038,17 @@ function initStrategy() {
     resetStrategy();
   });
   ['fantasyCurrent','fantasyBank','fantasyFree','fantasyHeldBoost','fantasyBudget','fantasyBoost'].forEach(id=>
-    $(id).addEventListener('input',()=>resetStrategy()));
+    $(id).addEventListener('input',()=>{
+      resetStrategy();
+      invalidateDecision('Inputs changed. Refresh before comparing.');
+      clearFantasyScenario('Inputs changed. Pick a team to recalculate.');
+    }));
   $('fantasyStrategyRun').addEventListener('click',()=>runStrategy('current'));
   $('fantasyStrategyExample').addEventListener('click',()=>runStrategy('example'));
 }
 
 function initFantasyPicker() {
   initStrategy();
-  loadMyFantasyTeam();
   const refresh=()=>{safeAction(pickFantasyTeam);safeAction(()=>refreshFantasyDecision());};
   $('fantasyTeamSlot').addEventListener('change',()=>{
     startingTeam.slot=$('fantasyTeamSlot').value;
@@ -788,8 +1060,6 @@ function initFantasyPicker() {
   ['fantasyCurrent','fantasyBank','fantasyFree','fantasyHeldBoost'].forEach(id=>$(id).addEventListener('input',()=>{
     renderStartingRoster();saveMyFantasyTeam();
     $('fantasyStartingStatus').textContent='Unsaved changes.';
-    $('fantasyDecisionSave').disabled=true;
-    $('fantasyTransferRisk').hidden=true;
   }));
   ['fantasyCurrent','fantasyBank','fantasyFree','fantasyHeldBoost','fantasyBudget','fantasyBoost'].forEach(id=>$(id).addEventListener('change',refresh));
   $('fantasyStartingSave').addEventListener('click',()=>safeAction(saveStartingTeam));
@@ -800,7 +1070,7 @@ function initFantasyPicker() {
   });
   $('fantasyEvidenceRound').addEventListener('change',renderFantasyEvidenceRound);
   setInterval(()=>{
-    if(!document.hidden && $('view-fantasy').classList.contains('active')){
+    if(!fantasyDecision.saving && !document.hidden && $('view-fantasy').classList.contains('active')){
       safeAction(()=>refreshFantasyDecision());
     }
   },60000);
@@ -810,7 +1080,7 @@ function initFantasyPicker() {
     const next={auto:'locked',locked:'out',out:'auto'}[fantasyPicker.choices[code]||'auto'];
     if(next==='auto')delete fantasyPicker.choices[code];else fantasyPicker.choices[code]=next;
     resetStrategy();
-    renderFantasyPool();safeAction(pickFantasyTeam);safeAction(()=>refreshFantasyDecision());
+    safeAction(pickFantasyTeam);safeAction(()=>refreshFantasyDecision());
   });
 }
 

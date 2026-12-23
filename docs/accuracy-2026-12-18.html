@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Race Workbench | Accuracy review | 18 December 2026</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf1f4;color:#142537;font:16px/1.52 "Segoe UI",sans-serif}main{max-width:1050px;margin:auto;background:white;padding:clamp(16px,5vw,56px)}header{background:#112538;color:white;padding:30px;border-top:6px solid #e94635}h1{font-size:clamp(30px,5vw,49px);letter-spacing:-.04em;line-height:1.08;margin:12px 0}h2{letter-spacing:-.025em;font-size:26px;margin:32px 0 8px}h3{margin-bottom:4px}header small,b.k{font-weight:700;letter-spacing:.14em;text-transform:uppercase}header small{color:#88e6cf}p{max-width:86ch;margin:10px 0 15px}.box{padding:16px 20px;border-left:4px solid #00826d;background:#edf9f6;margin:20px 0}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:10px 9px;text-align:right;border-bottom:1px solid #dbe3e9;white-space:nowrap}th{background:#e9eff3;font-size:13px}td:first-child,th:first-child{text-align:left}tr.best{background:#edf9f6;color:#005947;font-weight:600}small,footer{font-size:13px;color:#495e70}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:18px 0}.card{background:#f1f5f8;padding:16px}.card strong{display:block;font-size:30px;color:#006c5b}.bar{height:6px;background:#d6e2e8;margin-top:12px}.bar i{display:block;background:#007d70;height:100%}footer{margin-top:30px;border-top:1px solid #ccd6dc;padding-top:12px}code{overflow-wrap:anywhere}a{color:#00645b} @media print{body,main{background:white;font-size:11pt}main{padding:0}header,.card,.box,th{print-color-adjust:exact}h2,h3{break-after:avoid}table,.box,.grid{break-inside:avoid}td,th{padding:5px;font-size:9pt}.scroll{overflow:visible}.page{break-before:page}}
+</style>
+<main><header><small>Race Workbench &nbsp; / &nbsp; 18 December 2026</small>
+<h1>Race &amp; Fantasy accuracy</h1>
+The strongest historical improvement came after second practice. Qualifying gave the most accurate finishing order. The leading Fantasy strategy still needs more tests on real teams.</header>
+<h2>01 &nbsp; Forecasts saved before the race</h2>
+<p>The latest scored simulator cohort covers seven forecasts across 2026 rounds 21–23. The qualifying forecast ranked the winner first twice in three attempts. Each forecast used the information available at its own stage.</p>
+<div class="scroll"><table><tr><th>Stage</th><th>Forecasts</th><th>Winner ranked first</th><th>Podium places found</th><th>Top 10 found</th><th>Order error</th></tr>
+<tr><td>Before practice</td><td>2</td><td>1 / 2</td><td>3 / 6</td><td>13 / 20</td><td>4.73</td></tr>
+<tr><td>After FP2</td><td>2</td><td>1 / 2</td><td>4 / 6</td><td>16 / 20</td><td>2.86</td></tr>
+<tr><td>After qualifying</td><td>3</td><td>2 / 3</td><td>6 / 9</td><td>24 / 30</td><td>3.15</td></tr></table></div>
+<p>Only rounds 22 and 23 had all three stages. These samples are too small to establish a reliable future hit rate or to conclude that FP2 beats qualifying. The newer specialist was developed later.</p>
+<h3>Fantasy decisions recorded before lock</h3>
+<p>The 2026 scorecard has five eligible standard weekends out of 17 and no scored Sprint weekends out of six. At the 15-minute cutoff, four fresh drafts scored 108, 177, 186 and 189 points. Only Mexico City and Qatar had matching recent-form drafts. The optimiser beat those by 25 and 52 points.</p>
+<div class="box"><b>One existing-team comparison · Abu Dhabi</b><br>Transfers scored 234 against 148 for Keep, 260 for BoxBox and 275 for recent form. Of the 86-point gain over Keep, 69 came from the assets and 17 from the boost. One team decision cannot establish a typical gain.</div>
+<h2 class="page">02 &nbsp; Historical race replays</h2>
+<p>Across the 2025–26 replays, the following percentages show how often the first-ranked driver won. They describe past races already used in model research. Each stage has different coverage.</p>
+<div class="grid">
+<div class="card">Before practice<strong>29.4%</strong>10 of 34 winners<div class="bar"><i style="width:29.4%"></i></div></div>
+<div class="card">After FP2<strong>21.4%</strong>6 of 28 winners<div class="bar"><i style="width:21.4%"></i></div></div>
+<div class="card">Qualifying ensemble<strong>72.2%</strong>26 of 36 winners<div class="bar"><i style="width:72.2%"></i></div></div>
+<div class="card">Qualifying specialist<strong>69.4%</strong>25 of 36 winners<div class="bar"><i style="width:69.4%"></i></div></div></div>
+<div class="scroll"><table><tr><th>Model</th><th>Order error</th><th>Within 2 places</th><th>Podium places found</th><th>Top 10 found</th></tr>
+<tr><td>PRE ensemble</td><td>3.891</td><td>328 / 710</td><td>55 / 102</td><td>246 / 340</td></tr>
+<tr><td>FP2 ensemble</td><td>3.677</td><td>283 / 582</td><td>48 / 84</td><td>208 / 280</td></tr>
+<tr><td>Q ensemble</td><td>3.318</td><td>404 / 752</td><td>75 / 108</td><td>276 / 360</td></tr>
+<tr class="best"><td>Q specialist</td><td>3.261</td><td>416 / 752</td><td>78 / 108</td><td>278 / 360</td></tr></table></div>
+<p>The ensemble reduced order error against its matched simulation by 7.8% before practice, 16.4% after FP2 and 8.6% after qualifying. The specialist found three more podium drivers than the Q ensemble but picked one fewer winner.</p>
+<h3>How accurate were the probabilities?</h3>
+<div class="scroll"><table><tr><th>Stage</th><th>Podium · simulator</th><th>Podium · ensemble</th><th>Retirement · simulator</th><th>Retirement · ensemble</th></tr>
+<tr><td>PRE</td><td>0.08387</td><td>0.08122</td><td>0.12720</td><td>0.11439</td></tr>
+<tr><td>FP2</td><td>0.08833</td><td>0.08045</td><td>0.13264</td><td>0.11717</td></tr>
+<tr><td>Q</td><td>0.07070</td><td>0.06203</td><td>0.13154</td><td>0.11723</td></tr></table></div>
+<p><small>Brier scores measure the average squared difference between predicted probability and outcome. Lower is better. Unknown retirement labels are excluded. Probability scores alone do not establish calibration.</small></p>
+<div class="box"><b>Where the specialist helps</b><br>Numeric finish error fell from 3.196 to 3.058 positions versus the Q ensemble. The paired 95% interval for the reduction was 0.086–0.192 positions. Its conservative ranking only narrowly beat qualifying order (3.261 versus 3.270), and its podium Brier narrowly beat historical grid-slot rates (0.06072 versus 0.06106). Both narrower gains have intervals crossing zero. The ranking rule was added after inspecting results.</div>
+<h2 class="page">03 &nbsp; Fantasy accuracy and strategy</h2>
+<p>The 50:50 average of Direct and historical form had lower absolute prediction error than either input across all four groups. Sprint predictions were harder, with only 12 timed examples.</p>
+<div class="scroll"><table><tr><th>Average error in points</th><th>Weekends</th><th>Direct</th><th>Form</th><th>50:50 blend</th></tr>
+<tr><td>Standard · drivers</td><td>35</td><td>9.53</td><td>9.81</td><td>9.42</td></tr>
+<tr><td>Standard · constructors</td><td>35</td><td>15.85</td><td>16.31</td><td>15.73</td></tr>
+<tr><td>Sprint · drivers</td><td>12</td><td>11.66</td><td>11.37</td><td>11.13</td></tr>
+<tr><td>Sprint · constructors</td><td>12</td><td>17.20</td><td>17.49</td><td>16.72</td></tr></table></div>
+<h3>Three-season replay including transfers and chips</h3>
+<div class="scroll"><table><tr><th>Policy</th><th>2024</th><th>2025</th><th>2026</th><th>Total</th></tr>
+<tr class="best"><td>Opening consensus</td><td>4,978</td><td>5,206</td><td>5,178</td><td>15,362</td></tr>
+<tr><td>Three-week consensus</td><td>4,978</td><td>5,052</td><td>5,152</td><td>15,182</td></tr>
+<tr><td>Equal blend</td><td>4,682</td><td>5,275</td><td>5,168</td><td>15,125</td></tr>
+<tr><td>Championship experiment</td><td>4,695</td><td>4,960</td><td>5,178</td><td>14,833</td></tr>
+<tr><td>Historical form</td><td>4,736</td><td>4,954</td><td>5,097</td><td>14,787</td></tr>
+<tr><td>Direct</td><td>4,830</td><td>4,731</td><td>5,132</td><td>14,693</td></tr>
+<tr><td>Simulation</td><td>4,673</td><td>4,284</td><td>4,843</td><td>13,800</td></tr></table></div>
+<p>Opening consensus earned 237 more points than the equal blend. It gained 296 in 2024, lost 69 in 2025 and gained 10 in 2026. Of 71 weekends, 47 had timed forecasts. The other 24 used form, with holdings and chips carried forward. Those fallback weekends accounted for 85 points of the gain.</p>
+<p>In a separate comparison resetting each team at 44 locks, consensus gained 23.73 points per lock over Keep before chips (95% interval +14.11 to +33.20). Its gain over Direct was 2.34 (−5.75 to +10.84). These one-week gains cannot be added to the season totals.</p>
+<div class="box"><b>Decision</b><br>Keep the existing live settings. Preserve the Q ensemble as a winner benchmark, test the specialist for finishing positions, and compare opening consensus with the equal blend on fresh Fantasy locks. No real 2027 evidence was available for this review.</div>
+<footer><b>Method and audit trail</b><p>Order error averages absolute rank differences within each race, then across races. Numeric error uses the predicted finish directly. Winner and top ten use predicted order. Podium overlap counts actual podium drivers among the three highest podium probabilities regardless of order. Within two places counts individual driver entries. Numeric ranks include retirements. Race and stage observations overlap.</p>
+<p>Local evidence under <code>outputs/</code> includes prediction trials report <code>20261214T100440460515Z_4eecb88c</code>, Fantasy scorecard <code>20261211T004002575619Z</code>, race_ensemble/r2, qualifying_specialist/r2, hybrid_fantasy/r1 and equal-r1, matched_transfers/r2, unified_hybrid/r1 and championship/r3. Synthetic rehearsals are excluded.</p></footer></main></html>

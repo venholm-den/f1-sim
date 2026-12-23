@@ -74,22 +74,49 @@ def check(exe):
         url = origin(process)
         bridge = urlopen(url+'/bridge.js', timeout=10).read().decode()
         token = re.search(r"""'X-F1-Token':"([^"]+)" """.strip(), bridge).group(1)
-        def call(used, mode='example', settings=plan):
-            request = Request(url+'/api/fantasy_strategy', data=json.dumps([settings,used,mode]).encode(),
+        def post(method, args):
+            request = Request(url+'/api/'+method, data=json.dumps(args).encode(),
                               headers={'X-F1-Token':token, 'Content-Type':'application/json', 'Origin':url})
             return json.load(urlopen(request, timeout=30))
+        def call(used, mode='example', settings=plan, model='baseline'):
+            return post('fantasy_strategy', [settings, used, mode, model])
+        audit = post('fantasy_readiness', [])
+        assert audit['season'] == 2027 and audit['rounds'] == 24 and audit['checks']
         assert b'fantasyStrategyExample' in urlopen(url, timeout=10).read()
+        review = post('validation_2027', [])
+        assert len(review['sections']) == 3 and review['sections'][-1]['rows'][0]['value'] == 'Hold'
+        assert b'validation2027Refresh' in urlopen(url, timeout=10).read()
+        broken = workspace/'outputs/race_shadow_2027/invalid'
+        broken.mkdir(parents=True)
+        (broken/'suite.json').write_text('{}')
+        damaged = post('validation_2027', [])
+        assert damaged['sections'][0]['rows'][0]['value'] == 'Review required'
         example = call([])
         assert example['example'] and len(example['steps']) == 3 and len(example['prices']) == 33
         assert len(example['chips']) == 6 and sum(a['available'] for a in example['chips']) == 5
-        assert call(list(CHIPS))['recommended'] is None
+        assert not any(row['chip'] for row in call(list(CHIPS))['calendar'])
+        direct = call([], model='direct')
+        assert direct['model'] == 'direct' and direct['alternatives'] != example['alternatives']
+        assert len(direct['calendar']) == len(example['calendar']) == 6
+        research = post('fantasy_research', [])
+        assert len(research['sections']) >= 4 and all(s['rows'] for s in research['sections'])
+        assert b'fantasyResearchToggle' in urlopen(url, timeout=10).read()
+        experiments = {}
+        for model in ('direct', 'hybrid', 'form'):
+            report = direct if model == 'direct' else call([], model=model)
+            assert report['model'] == model and 'vs Keep' in report['confidence']
+            assert len(report['steps']) == 3 and len(report['calendar']) == 6
+            assert not call([], 'current', model=model)['ready']
+            experiments[model] = report
+        assert len({r['alternatives'][0]['points'] for r in experiments.values()}) == 3
         current = call([], 'current')
         assert current['ready'] and current['job_id']=='synthetic' and not current['example'], current
         assert len(current['steps']) == 3 and current['stage']=='FP3'
         assert not call([], 'current', dict(plan, include=['A']))['ready']
         assert not (workspace/'outputs/fantasy_decisions').exists()
         result = dict(passed=True, executable=str(exe), sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
-                      example=example, synthetic_current=current, all_spent=True, locked_assets_rejected=True,
+                      example=example, experiments=experiments, readiness=audit, research=research, validation=review,
+                      synthetic_current=current, all_spent=True, locked_assets_rejected=True,
                       clean_machine=False, no_team_saved=True)
         (target/'strategy.json').write_text(json.dumps(result, indent=2), encoding='utf8')
         print('Strategy Centre checks passed')

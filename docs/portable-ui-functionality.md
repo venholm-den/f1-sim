@@ -110,3 +110,21 @@ Cosmetic confidence gauges should follow a supported statistical definition.
 
 This remains an unsigned local beta. Build/runtime acceptance on this computer
 does not replace clean-Windows testing or establish public-release readiness.
+
+### Fantasy Strategy Centre
+
+Choose Baseline, Direct Fantasy, Historical form or 50:50 hybrid and run Historical example to compare the same synthetic team at US FP3 in 2026. Experimental models are available only in the example. They show how Direct and form each score the opening rolling move against keeping the same team and boost, after fees and before chips. The agreement count shows how sensitive the decision is to model choice.
+
+Compare results opens archived season, matched transfer and race experiments. Season paths carry team decisions forward. The matched comparison resets holdings before each lock. Confidence intervals apply to those historical samples. Live settings stay unchanged.
+
+Current planning requires a verified local forecast and fresh market. The first three rounds show rolling transfers. The advisory calendar compares all remaining rounds against the opening no-chip team. Prices hold at the fourth projected round beyond that horizon. Future Autopilot and No Negative slots use assumed reserves. Review Final Fix after qualifying. Mark spent chips before comparing.
+
+The 2027 panel displays a dated audit bundled with the app. It cannot refresh markets, change the scheduler or activate a season.
+
+### 2027 validation
+
+Open Fantasy, then refresh the 2027 validation panel. The app checks the desktop and configured PC workspaces for outputs/race_shadow_2027 and outputs/fantasy_shadow_2027. Each child directory is a separate cohort. Keep rehearsal files outside those locations. Refresh reads local evidence only.
+
+Race error differences favour the challenger when negative. Fantasy differences show the average change in points against Keep after transfer fees. Simulation and Direct cohorts, forecast stages, retirement sources and team slots stay separate. The Q specialist uses qualifying order and historical podium slot rates as benchmarks.
+
+Scores are withheld for inconsistent local records. The archive checks detect damage and mismatched records. They cannot independently establish when a forecast was made. The shadow summaries lack the full probability and noise checks needed for promotion. Nothing in this panel enables a task or changes a live model.

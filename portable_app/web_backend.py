@@ -1386,13 +1386,33 @@ class PortableWebApi:
         from src.app_services.fantasy_decisions import comparison
 
         settings = self._fantasy_plan_settings(plan)
-        return comparison(self._jobs.root, self._fantasy_workspace(), settings, save_token)
+        return comparison(self._jobs.root, self._fantasy_workspace(), settings, save_token, require_fresh=True)
 
-    def fantasy_strategy(self, plan, used_chips, mode='current'):
+    def season_comparison(self):
+        from src.app_services.season_comparison import comparison
+
+        return comparison(self._fantasy_workspace())
+
+    def validation_2027(self):
+        from src.app_services.validation_2027 import dashboard
+
+        return dashboard(self._jobs.root, self._fantasy_workspace())
+
+    def fantasy_research(self):
+        from src.app_services.fantasy_strategy import research
+
+        return research()
+
+    def fantasy_readiness(self):
+        from src.app_services.fantasy_strategy import readiness
+
+        return readiness()
+
+    def fantasy_strategy(self, plan, used_chips, mode='current', model='baseline'):
         from src.app_services.fantasy_strategy import strategy
 
         settings = self._fantasy_plan_settings(plan) if mode == 'current' else {}
-        return strategy(self._jobs.root, self._fantasy_workspace(), settings, used_chips, mode)
+        return strategy(self._jobs.root, self._fantasy_workspace(), settings, used_chips, mode, model)
 
     def fantasy_season_evidence(self):
         from src.app_services.fantasy_decisions import season_evidence
