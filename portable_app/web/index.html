@@ -176,6 +176,7 @@
 </select></label>
 <fieldset id="fantasyStrategyUsed"><legend>Mark chips already used · this session only</legend></fieldset>
 </div>
+<div class="chip-guide-wrap"><h3>Chip guide</h3><div id="fantasyChipGuide" class="table-wrap"></div><p class="footnote">Average gain per season against playing no chip, from replaying 2023 to 2026. Run the plan below for this round's numbers.</p></div>
 <p class="footnote" id="fantasyDirectHint" hidden>Choose Historical example to try this model. The hybrid gives equal weight to Direct Fantasy and historical form. Switch to Baseline to plan your team.</p>
 <p class="footnote" id="fantasyStrategyStatus" role="status">Enter a held team with a 2× driver and clear asset restrictions, or explore a synthetic historical team.</p>
 <div id="fantasyStrategyResult" hidden>
@@ -188,7 +189,9 @@
 <div id="fantasyStrategyChips"></div>
 <h3>Remaining season · chip calendar</h3>
 <p class="footnote" id="fantasyCalendarNote"></p>
-<ol id="fantasyChipCalendar"></ol>
+<div id="fantasyChipGrid" class="table-wrap"></div>
+<p class="footnote" id="fantasyCashValue"></p>
+<details><summary>Round by round</summary><ol id="fantasyChipCalendar"></ol></details>
 <details><summary>Opening round alternatives</summary><div id="fantasyStrategyAlternatives" class="table-wrap"></div></details>
 <details><summary>Price projections by asset</summary><div id="fantasyStrategyPrices" class="table-wrap"></div></details>
 </div>

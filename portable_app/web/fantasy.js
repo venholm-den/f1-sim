@@ -718,6 +718,7 @@ async function openFantasyPicker() {
       fantasyPicker.choices={};
       strategyState.used={};
       $('fantasyStrategyUsed').querySelectorAll('input').forEach(el=>el.checked=false);
+      renderChipGuide();
       loadMyFantasyTeam();
       if(!startingTeam.selected && !startingTeam.drafts.T1?.team && data.saved.T2 && !data.saved.T1)startingTeam.slot='T2';
       loadStartingSlot();
@@ -836,6 +837,50 @@ function strategyCards(data) {
     </article>`;
   }).join('');
   return {steps,chips};
+}
+
+// Season guide values from the 2023-26 replay study (docs/fantasy-season-strategy.md).
+const chipGuide=[
+  {chip:'limitless', gain:'+87 early · about +58 late', when:'Early in the season, on a high-scoring round'},
+  {chip:'triple_boost', gain:'+47', when:'Any time a driver stands out'},
+  {chip:'no_negative', gain:'+24 on a Sprint · +15 otherwise', when:'Sprint weekends'},
+  {chip:'autopilot', gain:'+3', when:'Low value; play it when nothing else fits'},
+  {chip:'wildcard', gain:'No gain as a one-week move', when:'Only inside a multi-week transfer plan'},
+  {chip:'final_fix', gain:'Not modelled', when:'Decide after qualifying'},
+];
+const CASH_POINTS_PER_RACE=1.7;
+function cashValue(racesLeft) {
+  const races=Math.max(0,Math.round(Number(racesLeft)||0));
+  return {races, points:Math.round(CASH_POINTS_PER_RACE*races*10)/10};
+}
+
+function renderChipGuide() {
+  const used=new Set(Array.from($('fantasyStrategyUsed').querySelectorAll('input:checked'),el=>el.value));
+  $('fantasyChipGuide').innerHTML=`<table class="chip-guide"><thead><tr><th>Chip</th><th>Typical gain per season</th><th>When it pays</th><th>Status</th></tr></thead><tbody>${
+    chipGuide.map(row=>`<tr data-used="${used.has(row.chip)}"><td>${escapeHtml(strategyChipNames[row.chip])}</td><td>${escapeHtml(row.gain)}</td><td>${escapeHtml(row.when)}</td><td>${used.has(row.chip)?'Used':'Available'}</td></tr>`).join('')}</tbody></table>`;
+}
+
+function chipCalendarGrid(calendar) {
+  const rounds=(Array.isArray(calendar)?calendar:[]).map(({round,event,sprint,chip,gain})=>({round,event,sprint,chip,gain}));
+  const chips=chipGuide.map(row=>row.chip);
+  const rows=chips.map(chip=>({chip, cells:rounds.map(r=>{
+    if(r.chip!==chip)return null;
+    if(chip==='final_fix')return {kind:'review'};
+    return Number.isFinite(r.gain)?{kind:'play',gain:r.gain}:{kind:'reassess'};
+  })})).filter(row=>row.cells.some(Boolean));
+  return {rounds,rows};
+}
+
+function renderChipGrid(calendar) {
+  const {rounds,rows}=chipCalendarGrid(calendar);
+  const cash=cashValue(rounds.length);
+  $('fantasyCashValue').textContent=rounds.length?`Bank value: $1m is worth about ${cash.points} pts over the ${cash.races} rounds left (about ${CASH_POINTS_PER_RACE} pts per round).`:'';
+  if(!rows.length){$('fantasyChipGrid').innerHTML='';return;}
+  const head=rounds.map(r=>`<th title="${escapeHtml(r.event)}">R${escapeHtml(r.round)}${r.sprint?'<small>S</small>':''}</th>`).join('');
+  const body=rows.map(row=>`<tr><th>${escapeHtml(strategyChipNames[row.chip])}</th>${row.cells.map(cell=>!cell?'<td></td>':
+    cell.kind==='play'?`<td data-kind="play">${escapeHtml(signedPoints(cell.gain).replace(' pts',''))}</td>`:
+    cell.kind==='review'?'<td data-kind="review" title="Review after qualifying">after quali</td>':'<td data-kind="reassess" title="No points estimate yet">recheck</td>').join('')}</tr>`).join('');
+  $('fantasyChipGrid').innerHTML=`<table class="chip-grid"><thead><tr><th>Chip</th>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
 function renderChipCalendar(calendar) {
@@ -979,6 +1024,7 @@ function renderStrategy(data) {
   $('fantasyStrategySteps').innerHTML=steps;
   $('fantasyStrategyChips').innerHTML=chips;
   renderChipCalendar(data.calendar);
+  renderChipGrid(data.calendar);
   const {alternatives,prices}=strategyTables(data);
   renderTable('fantasyStrategyAlternatives',{columns:Object.keys(alternatives[0]||{}),rows:alternatives},{sortable:false});
   renderTable('fantasyStrategyPrices',{columns:Object.keys(prices[0]||{}),rows:prices});
@@ -1067,13 +1113,16 @@ function initStrategy() {
   const field=$('fantasyStrategyUsed');
   field.insertAdjacentHTML('beforeend',Object.entries(strategyChipNames).map(([key,label])=>
     `<label><input type="checkbox" value="${key}"> ${label}</label>`).join(''));
+  renderChipGuide();
   field.addEventListener('change',()=>{
     strategyState.used[$('fantasyTeamSlot').value]=Array.from(field.querySelectorAll('input:checked'),el=>el.value);
+    renderChipGuide();
     resetStrategy();
   });
   $('fantasyTeamSlot').addEventListener('change',()=>{
     const used=strategyState.used[$('fantasyTeamSlot').value] || [];
     field.querySelectorAll('input').forEach(el=>{el.checked=used.includes(el.value);});
+    renderChipGuide();
     resetStrategy();
   });
   ['fantasyCurrent','fantasyBank','fantasyFree','fantasyHeldBoost','fantasyBudget','fantasyBoost'].forEach(id=>
@@ -1210,4 +1259,4 @@ function initFantasyPicker() {
   });
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { teamColumnView, fantasyPaneFor, toggleLineup, transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };
+if (typeof module !== 'undefined' && module.exports) module.exports = { cashValue, chipCalendarGrid, teamColumnView, fantasyPaneFor, toggleLineup, transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };

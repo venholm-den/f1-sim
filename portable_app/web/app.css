@@ -1038,3 +1038,19 @@ details.maths>.footnote{margin:0 0 14px}
 .team-col-table tr.suggested td{color:var(--green)}
 .team-col.empty{border-style:dashed}
 .team-col.planned{opacity:.6}
+
+/* Chips: season guide and chips-by-round grid. */
+.chip-guide-wrap{margin:8px 0 12px}
+.chip-guide,.chip-grid{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.chip-guide{width:100%}
+.chip-guide th,.chip-guide td{padding:4px 8px;border-top:1px solid var(--line);text-align:left}
+.chip-guide th{color:var(--muted);font-weight:600}
+.chip-guide tr[data-used=true] td{color:var(--subtle);text-decoration:line-through}
+.chip-guide tr[data-used=true] td:last-child{text-decoration:none}
+.chip-grid th,.chip-grid td{padding:4px 6px;border:1px solid var(--line-subtle);text-align:center;min-width:34px}
+.chip-grid thead th{color:var(--muted);font-weight:600}
+.chip-grid thead th small{display:block;color:var(--amber);font-size:10px}
+.chip-grid tbody th{text-align:left;white-space:nowrap;color:var(--text-2)}
+.chip-grid td[data-kind=play]{background:var(--red-tint);color:var(--text);font-weight:700;border-color:var(--red)}
+.chip-grid td[data-kind=review],.chip-grid td[data-kind=reassess]{color:var(--amber)}
+.chip-grid td[data-kind=review],.chip-grid td[data-kind=reassess]{font-size:11px}

@@ -22,3 +22,8 @@ The example was built from the joint replay with scripts.strategy_example and sc
 .\.venv\Scripts\python.exe -m pytest -q tests/test_strategy_service.py tests/test_fantasy_chip_strategy.py tests/test_joint_replay.py
 node --test tests/fantasy_strategy.test.cjs
 ~~~
+
+## Chip guide and chip grid
+
+The Chips and plan ahead pane opens with a **chip guide**: each chip's average gain per season against playing no chip, and when it pays, from the 2023 to 2026 replay study in `docs/fantasy-season-strategy.md`. Chips marked as used are struck through. After a plan runs, the **chip grid** shows the remaining rounds as columns and each planned chip under its round with its estimated gain. Below the grid, a bank value line prices $1m at about 1.7 points per remaining round, the study's estimate. The round-by-round list remains under **Round by round**.
+
