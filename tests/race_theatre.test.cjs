@@ -55,8 +55,12 @@ test('chassis guard separates crossing cars without disturbing a clear third car
   assert.deepEqual(c.p,{x:20,z:0});
 });
 
-test('McLaren model is self-contained and has four independent wheel pivots', () => {
-  const glb=require('node:fs').readFileSync(require.resolve('../portable_app/web/mcl39.glb'));
+// The model is git-ignored, so fresh checkouts such as CI do not have it.
+const mcl39=require('node:path').join(__dirname,'../portable_app/web/mcl39.glb');
+test('McLaren model is self-contained and has four independent wheel pivots', {
+  skip:!require('node:fs').existsSync(mcl39)&&'mcl39.glb is not in this checkout',
+}, () => {
+  const glb=require('node:fs').readFileSync(mcl39);
   assert.equal(glb.toString('ascii',0,4),'glTF');
   assert.equal(glb.readUInt32LE(4),2);
   assert.equal(glb.readUInt32LE(8),glb.length);
