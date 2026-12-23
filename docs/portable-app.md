@@ -79,6 +79,8 @@ dist\<Name>\<Name>.exe
 
 This is a folder-style PyInstaller onedir app. Keep the whole `dist\<Name>\` folder, including `_internal`, together when sharing it. The script refuses to overwrite an existing release, so earlier builds are preserved. Without `-Name` it uses the default in the script (currently `RaceWorkbenchBeta-0.2.0-beta.2`), which fails if that build already exists.
 
+The build bundles a staged copy of `portable_app\web` without the local-only McLaren model (`mcl39.glb`), so pilot builds keep to the no-branding rule while your copy stays in the checkout. The script stops with an error if any `.glb` file still reaches the release folder.
+
 ## What the App Provides
 
 The top bar has eight sections. The **Workshop** menu on the right holds Data sources, Historical data, Model training, Settings and a link to the Simulink and Discord tools.
