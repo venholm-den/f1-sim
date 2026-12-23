@@ -1047,7 +1047,28 @@ function initStrategy() {
   $('fantasyStrategyExample').addEventListener('click',()=>runStrategy('example'));
 }
 
+// The Fantasy view is split into panes so the weekly decision is not buried under planning and data.
+const fantasyPanes=['week','chips','review','data'];
+const fantasyPaneKey='raceworkbench.fantasyPane';
+function fantasyPaneFor(name) { return fantasyPanes.includes(name) ? name : 'week'; }
+function showFantasyPane(name) {
+  const pane=fantasyPaneFor(name);
+  $('view-fantasy').querySelectorAll('.fantasy-pane').forEach(el=>{el.hidden=el.dataset.pane!==pane;});
+  $('fantasyTabs').querySelectorAll('.fantasy-tab').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.pane===pane)));
+  try { localStorage.setItem(fantasyPaneKey,pane); } catch { /* storage blocked */ }
+}
+function initFantasyPanes() {
+  let saved=null;
+  try { saved=localStorage.getItem(fantasyPaneKey); } catch { /* storage blocked */ }
+  showFantasyPane(saved);
+  $('fantasyTabs').addEventListener('click',event=>{
+    const pane=event.target.closest('[data-pane]')?.dataset.pane;
+    if(pane)showFantasyPane(pane);
+  });
+}
+
 function initFantasyPicker() {
+  initFantasyPanes();
   initStrategy();
   const refresh=()=>{safeAction(pickFantasyTeam);safeAction(()=>refreshFantasyDecision());};
   $('fantasyTeamSlot').addEventListener('change',()=>{
@@ -1084,4 +1105,4 @@ function initFantasyPicker() {
   });
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };
+if (typeof module !== 'undefined' && module.exports) module.exports = { fantasyPaneFor, transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };

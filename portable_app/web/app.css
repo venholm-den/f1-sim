@@ -996,3 +996,12 @@ details.maths>.footnote{margin:0 0 14px}
 .future-pos.out em{color:var(--red)}
 .has-driver-focus .view.active .future:not(:has(.is-driver-focus)){opacity:.35}
 @media (max-width:900px){.futures{grid-template-columns:repeat(5,minmax(0,1fr))}.future small{display:none}.future-pos em{width:auto}}
+
+/* Fantasy panes: one weekly decision screen, with planning, review and data one click away. */
+.fantasy-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px}
+.fantasy-tab{background:transparent;border:1px solid var(--line);border-radius:var(--radius);color:var(--muted);padding:5px 12px;font:600 13px var(--f-ui);cursor:pointer;min-height:32px}
+.fantasy-tab:hover{color:var(--text);border-color:var(--subtle)}
+.fantasy-tab[aria-pressed="true"]{background:var(--panel-2);border-color:var(--red);color:var(--text)}
+.fantasy-tab:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.fantasy-pane[hidden]{display:none}
+.fantasy-research{margin-top:16px}

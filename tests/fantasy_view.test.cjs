@@ -115,3 +115,11 @@ test('transfer criteria score fixed moves separately from optimiser agreement', 
   data.lineups.Free.gain.FP3=0;
   assert.match(status({gainFloor:0,winFloor:0,requireSeeds:false}),/Insufficient/);
 });
+
+test('Fantasy panes fall back to the weekly decision', () => {
+  const { fantasyPaneFor } = require('../portable_app/web/fantasy.js');
+  assert.equal(fantasyPaneFor('chips'), 'chips');
+  assert.equal(fantasyPaneFor('data'), 'data');
+  assert.equal(fantasyPaneFor(null), 'week');
+  assert.equal(fantasyPaneFor('research'), 'week');
+});

@@ -117,6 +117,8 @@
 <p class="footnote">Heuristic recommendations, not independently simulated strategy win probabilities. Official tyre barcode inventory is unavailable. Grid positions belong to the saved forecast; later FIA updates require a fresh simulation.</p>
 </section>
 <section class="view" id="view-fantasy">
+<nav class="fantasy-tabs" id="fantasyTabs" aria-label="Fantasy sections"><button type="button" class="fantasy-tab" data-pane="week" aria-pressed="true">This week</button><button type="button" class="fantasy-tab" data-pane="chips" aria-pressed="false">Chips and plan ahead</button><button type="button" class="fantasy-tab" data-pane="review" aria-pressed="false">Review</button><button type="button" class="fantasy-tab" data-pane="data" aria-pressed="false">Market data</button></nav>
+<div class="fantasy-pane" data-pane="week">
 <section class="panel fantasy-starting" aria-labelledby="fantasyStartingTitle">
 <div class="panel-header"><div><h2 id="fantasyStartingTitle">Starting team</h2><p id="fantasyStartingDeadline" class="panel-subtitle"></p></div></div>
 <div class="form-grid"><label>My team<select id="fantasyTeamSlot"><option value="T1">T1</option><option value="T2">T2</option></select></label><label>Bank ($m)<input id="fantasyBank" type="number" min="0" step="0.1" value="0"></label><label>Free transfers<input id="fantasyFree" type="number" min="0" step="1" value="2"></label><label>Current 2× driver<select id="fantasyHeldBoost"><option value="">Choose driver</option></select></label></div>
@@ -144,6 +146,20 @@
 <div id="fantasyTransferRiskRows" class="fantasy-transfer-risk-rows"></div>
 </details>
 <details id="fantasyDecisionHistory" hidden><summary>Saved decisions and actual scores</summary><div id="fantasyDecisionResults" class="table-wrap"></div></details></section>
+<section class="panel" id="fantasyPicker"><div class="panel-header"><div><h2>Market</h2><p class="panel-subtitle">Click an asset to lock it in, again to leave it out, and once more to let the picker decide. The picker scores every legal team of five drivers and two constructors at the latest official prices.</p></div><div class="picker-legend" aria-hidden="true"><span class="picker-chip locked">Locked</span><span class="picker-chip out">Out</span></div></div>
+<div id="fantasyPool" class="picker-pool"></div>
+<p id="fantasyPickStatus" class="footnote" role="status"></p><div id="fantasyBestTeam" class="picker-team"></div></section>
+<div class="two-column">
+<section class="panel"><div class="panel-header"><div><h2>Risk and reward</h2><p class="panel-subtitle">Each driver's expected points against how widely their simulated scores spread (P10 to P90). Up and left is reliable value; the best team is in red.</p></div></div><div id="fantasyScatter" class="scatter"></div></section>
+<section class="panel"><div class="panel-header"><div><h2>Alternatives</h2><p class="panel-subtitle">The next best teams, and how far each is behind.</p></div></div><div id="fantasyAlternatives" class="table-wrap"></div></section></div>
+<details class="maths"><summary>Show the maths</summary><p class="footnote">Projected points per driver, the scoring rules and the full projections table.</p>
+<div class="two-column">
+<section class="panel"><h2>Projected fantasy points</h2><div id="fantasyChart" class="bar-chart"></div></section>
+<section class="panel"><h2>Scoring rules</h2><div id="fantasyRules" class="definition-list"></div><p class="footnote">Official F1 Fantasy scoring, checked against every archived 2025 and 2026 driver and constructor score. The model does not count passes, so overtakes are estimated from each driver's grid and finish.</p></section></div>
+<section class="panel"><h2>Fantasy projections</h2><div id="fantasyTable" class="table-wrap"></div><p class="footnote">Ceiling and floor are P90/P10 simulation quantiles; value requires valid price data.</p></section>
+</details>
+</div>
+<div class="fantasy-pane" data-pane="chips" hidden>
 <section class="panel fantasy-strategy" aria-labelledby="fantasyStrategyTitle">
 <div class="panel-header">
 <div><h2 id="fantasyStrategyTitle">Fantasy Strategy Centre</h2><p class="panel-subtitle">Plan up to three rounds of transfers and review chips for the rest of the season. Your lineup and saved decisions stay unchanged.</p></div>
@@ -175,34 +191,9 @@
 <details><summary>Opening round alternatives</summary><div id="fantasyStrategyAlternatives" class="table-wrap"></div></details>
 <details><summary>Price projections by asset</summary><div id="fantasyStrategyPrices" class="table-wrap"></div></details>
 </div>
-<section id="seasonCompare" aria-labelledby="seasonStudyHeading">
-<div class="panel-header"><h3 id="seasonStudyHeading">Strategy and forecast comparison</h3>
-<button type="button" id="seasonStudyToggle" aria-controls="seasonStudyBody" aria-expanded="false">Explore seasons</button></div>
-<p class="footnote" role="status" id="seasonStudyStatus">Compare historical lineups, forecast errors and 2027 results. Your team stays unchanged.</p>
-<div id="seasonStudyBody" hidden></div>
 </section>
-<section id="fantasyResearch" aria-labelledby="fantasyResearchTitle">
-<div class="panel-header"><h3 id="fantasyResearchTitle">Model performance and confidence</h3>
-<button id="fantasyResearchToggle" type="button" aria-controls="fantasyResearchReport" aria-expanded="false">Compare results</button></div>
-<p class="footnote" id="fantasyResearchStatus" role="status">Review historical experiments and their limits without changing your lineup or live forecasts.</p>
-<div id="fantasyResearchReport" class="strategy-report" hidden></div>
-</section>
-<section id="validation2027" aria-labelledby="validation2027Title">
-<div class="panel-header"><h3 id="validation2027Title">2027 shadow validation</h3>
-<button id="validation2027Refresh" type="button" aria-controls="validation2027Report">Refresh validation</button></div>
-<p class="footnote">Compare PRE, FP2, qualifying and Fantasy results from saved forecasts. Refresh reads local evidence only and leaves live models and scheduling unchanged.</p>
-<p class="footnote" id="validation2027Status" role="status"></p>
-<div id="validation2027Report" class="strategy-report" hidden></div>
-</section>
-<section id="fantasyOpener" aria-labelledby="fantasyOpenerTitle">
-<div class="panel-header"><h3 id="fantasyOpenerTitle">2027 opener readiness</h3><button id="fantasyOpenerRefresh" type="button">View archived audit</button></div>
-<p class="footnote" id="fantasyOpenerStatus" role="status">Read-only snapshot. The audit reflects conditions at the time it was recorded.</p>
-<div id="fantasyOpenerReport" hidden>
-<p id="fantasyOpenerSummary" class="footnote"></p>
-<dl id="fantasyOpenerChecks" class="definition-list fantasy-readiness"></dl>
 </div>
-</section>
-</section>
+<div class="fantasy-pane" data-pane="review" hidden>
 <details class="panel fantasy-evidence" id="fantasySeasonEvidence">
 <summary>Season evidence</summary>
 <p id="fantasyEvidenceStatus" class="footnote" role="status"></p>
@@ -228,24 +219,15 @@
 <h3>Forecast at the cutoff</h3><div id="fantasyReplayForecast" class="table-wrap"></div>
 <h3>Official results</h3><div id="fantasyReplayActual" class="table-wrap"></div>
 </details>
-<section class="panel" id="fantasyPicker"><div class="panel-header"><div><h2>Market</h2><p class="panel-subtitle">Click an asset to lock it in, again to leave it out, and once more to let the picker decide. The picker scores every legal team of five drivers and two constructors at the latest official prices.</p></div><div class="picker-legend" aria-hidden="true"><span class="picker-chip locked">Locked</span><span class="picker-chip out">Out</span></div></div>
-<div id="fantasyPool" class="picker-pool"></div>
-<p id="fantasyPickStatus" class="footnote" role="status"></p><div id="fantasyBestTeam" class="picker-team"></div></section>
-<div class="two-column">
-<section class="panel"><div class="panel-header"><div><h2>Risk and reward</h2><p class="panel-subtitle">Each driver's expected points against how widely their simulated scores spread (P10 to P90). Up and left is reliable value; the best team is in red.</p></div></div><div id="fantasyScatter" class="scatter"></div></section>
-<section class="panel"><div class="panel-header"><div><h2>Alternatives</h2><p class="panel-subtitle">The next best teams, and how far each is behind.</p></div></div><div id="fantasyAlternatives" class="table-wrap"></div></section></div>
-<details class="maths"><summary>Show the maths</summary><p class="footnote">Projected points per driver, the scoring rules and the full projections table.</p>
-<div class="two-column">
-<section class="panel"><h2>Projected fantasy points</h2><div id="fantasyChart" class="bar-chart"></div></section>
-<section class="panel"><h2>Scoring rules</h2><div id="fantasyRules" class="definition-list"></div><p class="footnote">Official F1 Fantasy scoring, checked against every archived 2025 and 2026 driver and constructor score. The model does not count passes, so overtakes are estimated from each driver's grid and finish.</p></section></div>
-<section class="panel"><h2>Fantasy projections</h2><div id="fantasyTable" class="table-wrap"></div><p class="footnote">Ceiling and floor are P90/P10 simulation quantiles; value requires valid price data.</p></section>
-</details>
+</div>
+<div class="fantasy-pane" data-pane="data" hidden>
 <section class="panel"><div class="panel-header"><h2>Weekly fantasy archive</h2><div class="actions"><button id="fantasyRefresh" type="button">Refresh selected season</button><button id="fantasyBackfill" type="button">Download all seasons</button><button id="fantasyOpenArchive" type="button">Open CSV archive</button></div></div>
 <p id="fantasyArchiveStatus" role="status">Loading collected data...</p><p class="footnote">PC automation refreshes public feeds every six hours, including after races. Completed historical seasons are retained locally. Prices are in USD millions; actual scores use the source season's rules and exclude personal team chips or multipliers.</p>
 <div class="form-grid"><label>Season<select id="fantasySeason"></select></label><label>Grand Prix<select id="fantasyRound"></select></label><label>Assets<select id="fantasyAssetType"><option value="all">Drivers and constructors</option><option value="driver">Drivers</option><option value="constructor">Constructors</option></select></label><label>Source<select id="fantasySource"><option value="all">Both sources</option><option value="official">Official F1 Fantasy</option><option value="f1fantasytools">F1 Fantasy Tools</option></select></label></div>
 <p id="fantasyRoundContext" class="footnote"></p><div id="fantasyActualTable" class="table-wrap"></div>
 <p class="footnote">Sources: <a href="https://fantasy.formula1.com/en/statistics" target="_blank" rel="noreferrer">Official F1 Fantasy</a> / <a href="https://f1fantasytools.com/statistics" target="_blank" rel="noreferrer">F1 Fantasy Tools</a>. Provisional scores may change until the race feed is completed. Missing points remain blank. The source event identity is retained separately from the simulator's venue.</p></section>
 <section class="panel"><h2>Latest official market</h2><p id="fantasyMarketContext" class="footnote"></p><div id="fantasyMarketTable" class="table-wrap"></div></section>
+</div>
 </section>
 <section class="view" id="view-dashboard">
 <div class="answer-row" id="predictAnswers" aria-live="polite" hidden></div>
@@ -312,6 +294,35 @@
 <div><section class="panel"><h2>Prospective cohorts</h2><div id="researchCohorts"></div></section>
 <section class="panel research-evidence"><h2>Experiment evidence</h2><div id="researchEvidence"></div></section></div>
 </div>
+<section class="panel fantasy-strategy fantasy-research" aria-labelledby="fantasyResearchPanelTitle"><div class="panel-header"><div><h2 id="fantasyResearchPanelTitle">Fantasy research</h2><p class="panel-subtitle">Strategy studies, model confidence and 2027 validation. Moved here from the Fantasy page; nothing here changes your teams.</p></div></div>
+<section id="seasonCompare" aria-labelledby="seasonStudyHeading">
+<div class="panel-header"><h3 id="seasonStudyHeading">Strategy and forecast comparison</h3>
+<button type="button" id="seasonStudyToggle" aria-controls="seasonStudyBody" aria-expanded="false">Explore seasons</button></div>
+<p class="footnote" role="status" id="seasonStudyStatus">Compare historical lineups, forecast errors and 2027 results. Your team stays unchanged.</p>
+<div id="seasonStudyBody" hidden></div>
+</section>
+<section id="fantasyResearch" aria-labelledby="fantasyResearchTitle">
+<div class="panel-header"><h3 id="fantasyResearchTitle">Model performance and confidence</h3>
+<button id="fantasyResearchToggle" type="button" aria-controls="fantasyResearchReport" aria-expanded="false">Compare results</button></div>
+<p class="footnote" id="fantasyResearchStatus" role="status">Review historical experiments and their limits without changing your lineup or live forecasts.</p>
+<div id="fantasyResearchReport" class="strategy-report" hidden></div>
+</section>
+<section id="validation2027" aria-labelledby="validation2027Title">
+<div class="panel-header"><h3 id="validation2027Title">2027 shadow validation</h3>
+<button id="validation2027Refresh" type="button" aria-controls="validation2027Report">Refresh validation</button></div>
+<p class="footnote">Compare PRE, FP2, qualifying and Fantasy results from saved forecasts. Refresh reads local evidence only and leaves live models and scheduling unchanged.</p>
+<p class="footnote" id="validation2027Status" role="status"></p>
+<div id="validation2027Report" class="strategy-report" hidden></div>
+</section>
+<section id="fantasyOpener" aria-labelledby="fantasyOpenerTitle">
+<div class="panel-header"><h3 id="fantasyOpenerTitle">2027 opener readiness</h3><button id="fantasyOpenerRefresh" type="button">View archived audit</button></div>
+<p class="footnote" id="fantasyOpenerStatus" role="status">Read-only snapshot. The audit reflects conditions at the time it was recorded.</p>
+<div id="fantasyOpenerReport" hidden>
+<p id="fantasyOpenerSummary" class="footnote"></p>
+<dl id="fantasyOpenerChecks" class="definition-list fantasy-readiness"></dl>
+</div>
+</section>
+</section>
 </section>
 <section class="view" id="view-scenario">
 <section class="panel"><div class="panel-header"><div><h2>What if</h2><p class="panel-subtitle">A is Race setup as it stands. B changes only what you choose here. Both use the same seed and number of races, then Compare opens with A against B. What-if runs stay local and are never frozen as forecasts.</p></div><button id="scenarioReset" class="ghost" type="button">Reset B</button></div>

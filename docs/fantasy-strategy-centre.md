@@ -1,6 +1,6 @@
 # Fantasy Strategy Centre
 
-In the source Workbench, open **Fantasy → Fantasy Strategy Centre**. Choose **Historical example** to explore a synthetic US Grand Prix team with three races remaining in view. It uses a reconstructed 2026 FP3 forecast, independent of personal teams and current market availability. The displayed seed agreement refers to the opening transfer plan and boost. Mark a chip as spent and rerun the example to compare the alternatives.
+In the source Workbench, open **Fantasy → Chips and plan ahead**. Choose **Historical example** to explore a synthetic US Grand Prix team with three races remaining in view. It uses a reconstructed 2026 FP3 forecast, independent of personal teams and current market availability. The displayed seed agreement refers to the opening transfer plan and boost. Mark a chip as spent and rerun the example to compare the alternatives.
 
 For **Plan my team**, enter five drivers, two constructors, a held double-points driver, bank and remaining transfers. Clear asset locks and exclusions. Set the used chips for the selected slot. These settings last for the session only. The panel does not contact a Fantasy account, save a decision or change the selected team. It invalidates results when inputs change or when a lock or quote expires.
 
