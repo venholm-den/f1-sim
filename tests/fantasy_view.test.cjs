@@ -153,6 +153,11 @@ test('Team columns lead with the suggested move against Keep', () => {
   const stay = teamColumnView({ slot: 'T1', saved_at: 'x', held: [], options: [keep, swap], suggested: 'Keep' });
   assert.equal(stay.headline, 'Keep');
   assert.equal(stay.gain, null);
+  assert.equal(stay.note, undefined);
+  const sprint = teamColumnView({ slot: 'T3', saved_at: 'x', held: [], options: [keep, swap], suggested: 'Keep',
+    sprint_keep: true });
+  assert.equal(sprint.headline, 'Keep');
+  assert.match(sprint.note, /Sprint weekend/);
 });
 
 test('Chip grid puts each planned chip under its round and values the bank', () => {

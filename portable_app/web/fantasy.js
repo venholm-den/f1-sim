@@ -1161,6 +1161,7 @@ function teamColumnView(team) {
   view.chance=suggested.name==='Keep'?null:suggested.win;
   view.range=suggested.p10==null?null:[suggested.p10,suggested.p90];
   view.stage=team.primary_stage;
+  if(team.sprint_keep)view.note='Sprint weekend: hold the team, as the live policy does.';
   view.rows=options.map(o=>({name:o.name, move:transferMoves(o.name,o,true), boost:o.boost||'—',
     projected:o.projected, gain:o.name==='Keep'?null:o.gain, chance:o.name==='Keep'?null:o.win,
     suggested:o.name===suggested.name}));
@@ -1172,7 +1173,7 @@ function renderTeamColumns(data) {
   const html=columns.map(view=>{
     const facts=view.saved?`<p class="team-col-held">${escapeHtml((view.held||[]).join(' · '))}${view.boost?` <small>2× ${escapeHtml(view.boost)}</small>`:''}</p>
       <p class="team-col-meta">Bank $${Number(view.bank||0).toFixed(1)}m · ${escapeHtml(String(view.free ?? '—'))} free transfers${view.stage?` · ${escapeHtml(view.stage)} forecast`:''}</p>`:'';
-    const numbers=view.gain==null&&view.chance==null?'':`<p class="team-col-numbers"><b>${escapeHtml(optionalPoints(view.gain))}</b><span>${escapeHtml(outcomePercent(view.chance))} to beat Keep</span>${view.range?`<span>P10 ${escapeHtml(signedPoints(view.range[0]))} · P90 ${escapeHtml(signedPoints(view.range[1]))}</span>`:''}</p>`;
+    const numbers=view.gain==null&&view.chance==null?'':`<p class="team-col-numbers"><b>${escapeHtml(optionalPoints(view.gain))}</b>${view.chance==null?'':`<span>${escapeHtml(outcomePercent(view.chance))} to beat Keep</span>`}${view.range?`<span>P10 ${escapeHtml(signedPoints(view.range[0]))} · P90 ${escapeHtml(signedPoints(view.range[1]))}</span>`:''}</p>`;
     const table=view.rows.length?`<table class="team-col-table"><thead><tr><th>Option</th><th>Move</th><th>2×</th><th>xPts</th><th>vs Keep</th><th>Beat Keep</th></tr></thead><tbody>${view.rows.map(row=>`<tr${row.suggested?' class="suggested"':''}><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.move)}</td><td>${escapeHtml(row.boost)}</td><td>${row.projected==null?'—':Number(row.projected).toFixed(1)}</td><td>${escapeHtml(row.gain==null?'—':signedPoints(row.gain))}</td><td>${escapeHtml(row.chance==null?'—':outcomePercent(row.chance))}</td></tr>`).join('')}</tbody></table>`:'';
     return `<article class="team-col${view.saved?'':' empty'}" data-slot="${escapeHtml(view.slot)}"><header><h3>${escapeHtml(view.title)}</h3><button type="button" data-edit-slot="${escapeHtml(view.slot)}">Edit</button></header>
       ${facts}<p class="team-col-move"><span>Suggested</span><strong>${escapeHtml(view.headline)}</strong></p>${numbers}${view.note?`<p class="footnote">${escapeHtml(view.note)}</p>`:''}${table}</article>`;

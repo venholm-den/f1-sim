@@ -461,6 +461,38 @@ def test_tool_team_starts_each_weekend_from_its_last_frozen_pick(tmp_path, monke
     assert decisions.roll_tool_team(tmp_path, tmp_path)['status'] == 'already_saved'
 
 
+def test_sprint_card_suggests_the_keep_the_tool_team_freezes():
+    lineup = lambda gain, moves=(): {'assets': ['AAA'], 'boost': 'AAA', 'transfers_in': list(moves),
+                                     'transfers_out': list(moves), 'transfer_penalty': 0,
+                                     'projected': {'SQ': 100 + gain}, 'gain': {'SQ': gain}}
+    data = {'primary_stage': 'SQ', 'selected_action': decisions.KEEP,
+            'weekend': {'season': 2026, 'round': 17, 'sprint': True},
+            'lineups': {decisions.KEEP: lineup(0), decisions.FREE: lineup(12, ['BBB'])}}
+    snapshot = {'plan': {'current': ['AAA']}, 'saved_at': '2026-10-09T12:00:00+00:00', 'name': 'Tool team'}
+    card = decisions._team_card('T3', snapshot, data)
+    assert card['suggested'] == decisions.KEEP and card['sprint_keep']
+    data.update(selected_action=decisions.PAID_ALLOWED, weekend={**data['weekend'], 'sprint': False})
+    card = decisions._team_card('T3', snapshot, data)
+    assert card['suggested'] == decisions.FREE and not card['sprint_keep']
+
+
+def test_tool_team_flags_a_missing_frozen_pick_instead_of_dropping_out(tmp_path, monkeypatch):
+    now = datetime(2026, 11, 27, 12, tzinfo=timezone.utc)
+    event = {'season': 2026, 'round': 22, 'event': 'Qatar Grand Prix',
+             'lock': (now + timedelta(days=1)).isoformat(), 'open': True}
+    monkeypatch.setattr(decisions, 'utc_now', lambda: now)
+    monkeypatch.setattr(decisions, '_weekend', lambda *_: event)
+    monkeypatch.setattr(decisions, '_previous_tool_pick', lambda *_: None)
+    assert decisions.roll_tool_team(tmp_path, tmp_path)['status'] == 'no_previous_pick'
+    folder = tmp_path / 'outputs/fantasy_decisions'
+    folder.mkdir(parents=True)
+    (folder / 'start.json').write_text(json.dumps({
+        'record_type': 'starting_team', 'team_slot': 'T3', 'weekend': {**event, 'round': 21},
+        'saved_at': (now - timedelta(days=8)).isoformat(), 'plan': {'current': ['AAA']}}))
+    result = decisions.roll_tool_team(tmp_path, tmp_path)
+    assert result['status'] == 'needs_review' and result['requires_review']
+
+
 def test_previous_tool_pick_reads_only_earlier_verified_t3_receipts(tmp_path, monkeypatch):
     event = {'season': 2026, 'round': 22}
     folder = tmp_path / 'outputs/fantasy_decisions'
