@@ -389,3 +389,43 @@ def test_sprint_lock_prefers_explicit_sprint_and_refuses_unknown_season():
     assert fantasy_lock_session(2026, [sq, q]) is sq
     assert fantasy_lock_session(2027, [sq, sprint, q]) is None
     assert fantasy_lock_session(2026, [q]) is q
+
+
+def test_teams_overview_shows_each_saved_team_move_against_keep(tmp_path, monkeypatch):
+    lock = datetime(2026, 11, 28, 18, tzinfo=timezone.utc)
+    now = lock - timedelta(minutes=25)
+    codes = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'ONE', 'TWO']
+    schedule = decisions.archive_root(tmp_path) / 'schedules'
+    schedule.mkdir(parents=True)
+    sessions = [{'Season': '2026', 'GamedayId': 22, 'MeetingName': 'Qatar Grand Prix',
+                 'SessionType': kind, 'SessionStartDateISO8601': start.isoformat()}
+                for kind, start in [('Qualifying', lock), ('Race', lock + timedelta(hours=22))]]
+    (schedule / '2026.json').write_text(json.dumps({'Data': {'Value': sessions}}), encoding='utf-8')
+    rows = [{'source': 'official', 'season': '2026', 'round': '22', 'code': code, 'name': code,
+             'asset_id': str(index), 'asset_type': 'driver' if index < 6 else 'constructor',
+             'price': '10', 'source_url': 'official quote', 'is_active': 'true', 'actual_points': '',
+             'points_status': 'unavailable', 'captured_at': (now - timedelta(minutes=30)).isoformat()}
+            for index, code in enumerate(codes)]
+    monkeypatch.setattr(decisions, 'history', lambda _: (rows, {}, []))
+    monkeypatch.setattr(decisions, 'utc_now', lambda: now)
+    points = [10, 7, 7, 7, 7, 30, 8, 8]
+    monkeypatch.setattr(decisions, '_projections', lambda *_a, **_k: ({'FP3': {
+        'drivers': [{'code': c, 'price': 10., 'points': p} for c, p in zip(codes[:6], points)],
+        'constructors': [{'code': c, 'price': 10., 'points': p} for c, p in zip(codes[6:], points[6:])]}}, {}))
+
+    empty = decisions.teams_overview(tmp_path, tmp_path)
+    assert [team['slot'] for team in empty['teams']] == ['T1', 'T2']
+    assert all(team['saved_at'] is None for team in empty['teams'])
+
+    held = codes[:5] + codes[-2:]
+    decisions.starting_team(tmp_path, tmp_path, 'T1', {'current': held, 'held_boost': 'AAA', 'bank': 0,
+                                                       'free_transfers': 0, 'budget': 100, 'include': [],
+                                                       'exclude': [], 'boost': True}, empty['weekend'])
+    teams = decisions.teams_overview(tmp_path, tmp_path)['teams']
+    first, second = teams
+    assert second['saved_at'] is None and first['held'] == held
+    options = {option['name']: option for option in first['options']}
+    assert options['Keep']['gain'] == 0
+    assert options[decisions.PAID_ALLOWED]['transfers_in'] == ['FFF']
+    assert options[decisions.PAID_ALLOWED]['gain'] == 33  # +23 swap, +20 boost on FFF, -10 penalty
+    assert first['suggested'] == decisions.PAID_ALLOWED and first['primary_stage'] == 'FP3'

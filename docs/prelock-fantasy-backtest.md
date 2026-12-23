@@ -63,7 +63,7 @@ When both FP2 and FP3 cover the full active market by the cutoff, the scorecard
 also runs the same optimiser separately for each stage. Both branches use the
 same pre-lock quote, team, budget and rules. The report records whether the
 later forecast changed the assets or boost and how the realised net score changed.
-Open **Fantasy → Season evidence** in Workbench to browse each round, its
+Open **Fantasy → Review → Season evidence** in Workbench to browse each round, its
 coverage and its available comparisons.
 
 For 2027, capture confirmed FP1 with Sprint points on Sprint weekends and

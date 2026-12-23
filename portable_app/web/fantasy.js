@@ -160,6 +160,7 @@ async function pickFantasyTeam() {
   if(request!==fantasyPicker.request)return;
   fantasyPicker.pool={drivers:data.drivers,constructors:data.constructors};fantasyPicker.best=data.teams[0];
   renderFantasyPool();
+  renderLineupPicker();
   renderFantasyTeams(data,data.current_event && sprintKeepDefault(startingTeam.weekend,data.current));
   const m=data.market;
   $('fantasyPickStatus').textContent=['Scenario only. Use the pre-lock comparison for a verified recommendation.',`Prices: official ${m.season} ${m.event} quote, captured ${new Date(m.captured_at).toLocaleString()}.`,...data.notes].join(' ');
@@ -610,6 +611,7 @@ function renderStartingRoster(selectedBoost=$('fantasyHeldBoost').value) {
   currentBoost.value=boostOptions.some(a=>a.code===selectedBoost) ? selectedBoost : '';
   const group=(label, items)=>items.length ? `<div><h3>${label}</h3><ul>${items.map(a=>`<li${a.active?'':' data-inactive'}>${escapeHtml(a.name || a.code)}${!a.active?'<small>Inactive</small>':a.code===currentBoost.value?'<small>2×</small>':''}</li>`).join('')}</ul></div>` : '';
   $('fantasyStartingRoster').innerHTML=group('Drivers',drivers)+group('Constructors',assets.filter(a=>a.asset_type==='constructor'));
+  renderLineupPicker();
   const inactive=assets.filter(a=>!a.active).map(a=>a.name || a.code);
   const warning=$('fantasyStartingWarning');
   warning.textContent=startingTeam.assets.size && missing.length ? `Missing from the official market: ${missing.join(', ')}.` :
@@ -619,6 +621,43 @@ function renderStartingRoster(selectedBoost=$('fantasyHeldBoost').value) {
     !(Date.now()<Date.parse(startingTeam.weekend.lock)) || new Set(codes).size!==7 || codes.length!==7 || missing.length>0 ||
     drivers.length!==5 || !currentBoost.value || numeric($('fantasyBank').value)===null || Number($('fantasyBank').value)<0 ||
     numeric($('fantasyFree').value)===null || !Number.isInteger(Number($('fantasyFree').value)) || Number($('fantasyFree').value)<0;
+}
+
+// Lineup tiles: click a driver or constructor to add it to the held team, again to remove it.
+// The text field stays the source of truth so saving and comparison logic are unchanged.
+function toggleLineup(codes, code, kind, kinds, limits={driver:5,constructor:2}) {
+  const list=codes.filter(Boolean);
+  if(list.includes(code))return {codes:list.filter(c=>c!==code), message:''};
+  const count=list.filter(c=>kinds[c]===kind).length;
+  if(count>=limits[kind])return {codes:list, message:`Remove a ${kind} first: a team holds ${limits[kind]}.`};
+  return {codes:[...list,code], message:''};
+}
+function lineupAssets() {
+  if(startingTeam.assets.size)return [...startingTeam.assets.values()];
+  const pool=fantasyPicker.pool;
+  if(!pool)return [];
+  return [...pool.drivers.map(a=>({...a,asset_type:'driver',active:true})),...pool.constructors.map(a=>({...a,asset_type:'constructor',active:true}))];
+}
+function renderLineupPicker() {
+  const box=$('fantasyLineupPicker');
+  const assets=lineupAssets();
+  if(!assets.length){box.innerHTML='<p class="footnote">Asset tiles appear once an official market quote is available. You can still type codes below.</p>';return;}
+  const held=new Set(fantasyPlan().current), boost=$('fantasyHeldBoost').value;
+  const count=kind=>assets.filter(a=>a.asset_type===kind && held.has(a.code)).length;
+  const tile=a=>`<button type="button" class="lineup-tile${held.has(a.code)?' held':''}" data-code="${escapeHtml(a.code)}" data-kind="${a.asset_type}" aria-pressed="${held.has(a.code)}"${a.active?'':' data-inactive'} title="${escapeHtml(a.name || a.code)}${a.active?'':' · inactive'}"><b>${escapeHtml(a.code)}</b>${a.code===boost?'<small>2×</small>':''}</button>`;
+  const group=(kind,label,limit)=>`<div class="lineup-group"><span>${label} <b>${count(kind)}/${limit}</b></span>${assets.filter(a=>a.asset_type===kind).map(tile).join('')}</div>`;
+  box.innerHTML=group('driver','Drivers',5)+group('constructor','Constructors',2);
+}
+function pickLineupTile(event) {
+  const tile=event.target.closest('[data-code]');if(!tile)return;
+  const kinds=Object.fromEntries(lineupAssets().map(a=>[a.code,a.asset_type]));
+  const {codes,message}=toggleLineup(fantasyPlan().current,tile.dataset.code,tile.dataset.kind,kinds);
+  if(message){$('fantasyStartingStatus').textContent=message;return;}
+  const field=$('fantasyCurrent');
+  field.value=codes.join(', ');
+  field.dispatchEvent(new Event('input'));
+  field.dispatchEvent(new Event('change'));
+  renderLineupPicker();
 }
 
 function loadStartingSlot() {
@@ -679,6 +718,7 @@ async function openFantasyPicker() {
       fantasyPicker.choices={};
       strategyState.used={};
       $('fantasyStrategyUsed').querySelectorAll('input').forEach(el=>el.checked=false);
+      renderChipGuide();
       loadMyFantasyTeam();
       if(!startingTeam.selected && !startingTeam.drafts.T1?.team && data.saved.T2 && !data.saved.T1)startingTeam.slot='T2';
       loadStartingSlot();
@@ -697,7 +737,7 @@ async function openFantasyPicker() {
       fields.forEach(id=>$(id).disabled=false);
     }
   }
-  await Promise.all([pickFantasyTeam(),refreshFantasyDecision()]);
+  await Promise.all([pickFantasyTeam(),refreshFantasyDecision(),refreshFantasyTeams()]);
 }
 
 async function saveStartingTeam() {
@@ -718,7 +758,7 @@ async function saveStartingTeam() {
       storeFantasyDrafts();
       if(startingTeam.slot===slot)$('fantasyStartingStatus').textContent=`Saved ${startingDate.format(new Date(data.saved[slot].saved_at))}.`;
     }
-    await refreshFantasyDecision();
+    await Promise.all([refreshFantasyDecision(),refreshFantasyTeams()]);
   } catch(error) {
     if(request!==startingTeam.request)return;
     invalidateDecision('Starting team could not be saved. Refresh before comparing.');
@@ -797,6 +837,50 @@ function strategyCards(data) {
     </article>`;
   }).join('');
   return {steps,chips};
+}
+
+// Season guide values from the 2023-26 replay study (docs/fantasy-season-strategy.md).
+const chipGuide=[
+  {chip:'limitless', gain:'+87 early · about +58 late', when:'Early in the season, on a high-scoring round'},
+  {chip:'triple_boost', gain:'+47', when:'Any time a driver stands out'},
+  {chip:'no_negative', gain:'+24 on a Sprint · +15 otherwise', when:'Sprint weekends'},
+  {chip:'autopilot', gain:'+3', when:'Low value; play it when nothing else fits'},
+  {chip:'wildcard', gain:'No gain as a one-week move', when:'Only inside a multi-week transfer plan'},
+  {chip:'final_fix', gain:'Not modelled', when:'Decide after qualifying'},
+];
+const CASH_POINTS_PER_RACE=1.7;
+function cashValue(racesLeft) {
+  const races=Math.max(0,Math.round(Number(racesLeft)||0));
+  return {races, points:Math.round(CASH_POINTS_PER_RACE*races*10)/10};
+}
+
+function renderChipGuide() {
+  const used=new Set(Array.from($('fantasyStrategyUsed').querySelectorAll('input:checked'),el=>el.value));
+  $('fantasyChipGuide').innerHTML=`<table class="chip-guide"><thead><tr><th>Chip</th><th>Typical gain per season</th><th>When it pays</th><th>Status</th></tr></thead><tbody>${
+    chipGuide.map(row=>`<tr data-used="${used.has(row.chip)}"><td>${escapeHtml(strategyChipNames[row.chip])}</td><td>${escapeHtml(row.gain)}</td><td>${escapeHtml(row.when)}</td><td>${used.has(row.chip)?'Used':'Available'}</td></tr>`).join('')}</tbody></table>`;
+}
+
+function chipCalendarGrid(calendar) {
+  const rounds=(Array.isArray(calendar)?calendar:[]).map(({round,event,sprint,chip,gain})=>({round,event,sprint,chip,gain}));
+  const chips=chipGuide.map(row=>row.chip);
+  const rows=chips.map(chip=>({chip, cells:rounds.map(r=>{
+    if(r.chip!==chip)return null;
+    if(chip==='final_fix')return {kind:'review'};
+    return Number.isFinite(r.gain)?{kind:'play',gain:r.gain}:{kind:'reassess'};
+  })})).filter(row=>row.cells.some(Boolean));
+  return {rounds,rows};
+}
+
+function renderChipGrid(calendar) {
+  const {rounds,rows}=chipCalendarGrid(calendar);
+  const cash=cashValue(rounds.length);
+  $('fantasyCashValue').textContent=rounds.length?`Bank value: $1m is worth about ${cash.points} pts over the ${cash.races} rounds left (about ${CASH_POINTS_PER_RACE} pts per round).`:'';
+  if(!rows.length){$('fantasyChipGrid').innerHTML='';return;}
+  const head=rounds.map(r=>`<th title="${escapeHtml(r.event)}">R${escapeHtml(r.round)}${r.sprint?'<small>S</small>':''}</th>`).join('');
+  const body=rows.map(row=>`<tr><th>${escapeHtml(strategyChipNames[row.chip])}</th>${row.cells.map(cell=>!cell?'<td></td>':
+    cell.kind==='play'?`<td data-kind="play">${escapeHtml(signedPoints(cell.gain).replace(' pts',''))}</td>`:
+    cell.kind==='review'?'<td data-kind="review" title="Review after qualifying">after quali</td>':'<td data-kind="reassess" title="No points estimate yet">recheck</td>').join('')}</tr>`).join('');
+  $('fantasyChipGrid').innerHTML=`<table class="chip-grid"><thead><tr><th>Chip</th>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
 function renderChipCalendar(calendar) {
@@ -940,6 +1024,7 @@ function renderStrategy(data) {
   $('fantasyStrategySteps').innerHTML=steps;
   $('fantasyStrategyChips').innerHTML=chips;
   renderChipCalendar(data.calendar);
+  renderChipGrid(data.calendar);
   const {alternatives,prices}=strategyTables(data);
   renderTable('fantasyStrategyAlternatives',{columns:Object.keys(alternatives[0]||{}),rows:alternatives},{sortable:false});
   renderTable('fantasyStrategyPrices',{columns:Object.keys(prices[0]||{}),rows:prices});
@@ -1028,13 +1113,16 @@ function initStrategy() {
   const field=$('fantasyStrategyUsed');
   field.insertAdjacentHTML('beforeend',Object.entries(strategyChipNames).map(([key,label])=>
     `<label><input type="checkbox" value="${key}"> ${label}</label>`).join(''));
+  renderChipGuide();
   field.addEventListener('change',()=>{
     strategyState.used[$('fantasyTeamSlot').value]=Array.from(field.querySelectorAll('input:checked'),el=>el.value);
+    renderChipGuide();
     resetStrategy();
   });
   $('fantasyTeamSlot').addEventListener('change',()=>{
     const used=strategyState.used[$('fantasyTeamSlot').value] || [];
     field.querySelectorAll('input').forEach(el=>{el.checked=used.includes(el.value);});
+    renderChipGuide();
     resetStrategy();
   });
   ['fantasyCurrent','fantasyBank','fantasyFree','fantasyHeldBoost','fantasyBudget','fantasyBoost'].forEach(id=>
@@ -1047,7 +1135,93 @@ function initStrategy() {
   $('fantasyStrategyExample').addEventListener('click',()=>runStrategy('example'));
 }
 
+// The Fantasy view is split into panes so the weekly decision is not buried under planning and data.
+const fantasyPanes=['week','chips','review','data'];
+const fantasyPaneKey='raceworkbench.fantasyPane';
+// Side-by-side team columns: each saved team's suggested move against Keep.
+const fantasyTeams={request:0};
+function teamColumnView(team) {
+  const view={slot:team.slot, title:team.name?`${team.slot} · ${team.name}`:team.slot, saved:Boolean(team.saved_at), rows:[]};
+  if(!team.saved_at){view.headline='No team saved for this weekend';view.note='Edit to build it from tiles.';return view;}
+  view.held=team.held;
+  view.boost=team.held_boost;
+  view.bank=team.bank;
+  view.free=team.free_transfers;
+  const options=team.options||[];
+  if(!options.length){view.headline='Waiting for the comparison';view.note=team.message||'Forecasts or prices are not ready yet.';return view;}
+  const suggested=options.find(o=>o.name===team.suggested)||options[0];
+  view.headline=suggested.name==='Keep'?'Keep':transferMoves(suggested.name,suggested,true);
+  view.suggestedName=suggested.name;
+  view.gain=suggested.name==='Keep'?null:suggested.gain;
+  view.chance=suggested.name==='Keep'?null:suggested.win;
+  view.range=suggested.p10==null?null:[suggested.p10,suggested.p90];
+  view.stage=team.primary_stage;
+  view.rows=options.map(o=>({name:o.name, move:transferMoves(o.name,o,true), boost:o.boost||'—',
+    projected:o.projected, gain:o.name==='Keep'?null:o.gain, chance:o.name==='Keep'?null:o.win,
+    suggested:o.name===suggested.name}));
+  return view;
+}
+
+function renderTeamColumns(data) {
+  const columns=(data?.teams||[]).map(teamColumnView);
+  const html=columns.map(view=>{
+    const facts=view.saved?`<p class="team-col-held">${escapeHtml((view.held||[]).join(' · '))}${view.boost?` <small>2× ${escapeHtml(view.boost)}</small>`:''}</p>
+      <p class="team-col-meta">Bank $${Number(view.bank||0).toFixed(1)}m · ${escapeHtml(String(view.free ?? '—'))} free transfers${view.stage?` · ${escapeHtml(view.stage)} forecast`:''}</p>`:'';
+    const numbers=view.gain==null&&view.chance==null?'':`<p class="team-col-numbers"><b>${escapeHtml(optionalPoints(view.gain))}</b><span>${escapeHtml(outcomePercent(view.chance))} to beat Keep</span>${view.range?`<span>P10 ${escapeHtml(signedPoints(view.range[0]))} · P90 ${escapeHtml(signedPoints(view.range[1]))}</span>`:''}</p>`;
+    const table=view.rows.length?`<table class="team-col-table"><thead><tr><th>Option</th><th>Move</th><th>2×</th><th>xPts</th><th>vs Keep</th><th>Beat Keep</th></tr></thead><tbody>${view.rows.map(row=>`<tr${row.suggested?' class="suggested"':''}><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.move)}</td><td>${escapeHtml(row.boost)}</td><td>${row.projected==null?'—':Number(row.projected).toFixed(1)}</td><td>${escapeHtml(row.gain==null?'—':signedPoints(row.gain))}</td><td>${escapeHtml(row.chance==null?'—':outcomePercent(row.chance))}</td></tr>`).join('')}</tbody></table>`:'';
+    return `<article class="team-col${view.saved?'':' empty'}" data-slot="${escapeHtml(view.slot)}"><header><h3>${escapeHtml(view.title)}</h3><button type="button" data-edit-slot="${escapeHtml(view.slot)}">Edit</button></header>
+      ${facts}<p class="team-col-move"><span>Suggested</span><strong>${escapeHtml(view.headline)}</strong></p>${numbers}${view.note?`<p class="footnote">${escapeHtml(view.note)}</p>`:''}${table}</article>`;
+  });
+  html.push(`<article class="team-col empty planned"><header><h3>Tool team</h3></header><p class="team-col-move"><span>Coming for 2027</span><strong>Picks and freezes its own team</strong></p></article>`);
+  $('fantasyTeamColumns').innerHTML=html.join('');
+}
+
+async function refreshFantasyTeams() {
+  const request=++fantasyTeams.request;
+  $('fantasyTeamsStatus').textContent='Comparing every saved team…';
+  try {
+    const data=await api().fantasy_teams();
+    if(request!==fantasyTeams.request)return;
+    renderTeamColumns(data);
+    const ready=data.teams.filter(team=>team.options?.length).length;
+    $('fantasyTeamsStatus').textContent=data.weekend?`${data.weekend.event} · ${ready} of ${data.teams.length} teams compared`:'Waiting for the next official Fantasy deadline.';
+  } catch(error) {
+    if(request!==fantasyTeams.request)return;
+    $('fantasyTeamsStatus').textContent=String(error?.message||error).replace(/^Error:\s*/,'');
+  }
+}
+
+function editTeamSlot(event) {
+  const slot=event.target.closest('[data-edit-slot]')?.dataset.editSlot;
+  if(!slot)return;
+  const select=$('fantasyTeamSlot');
+  select.value=slot;
+  select.dispatchEvent(new Event('change'));
+  $('fantasyMine').open=true;
+  $('fantasyMine').scrollIntoView?.({behavior:'smooth',block:'center'});
+}
+
+function fantasyPaneFor(name) { return fantasyPanes.includes(name) ? name : 'week'; }
+function showFantasyPane(name) {
+  const pane=fantasyPaneFor(name);
+  $('view-fantasy').querySelectorAll('.fantasy-pane').forEach(el=>{el.hidden=el.dataset.pane!==pane;});
+  $('fantasyTabs').querySelectorAll('.fantasy-tab').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.pane===pane)));
+  try { localStorage.setItem(fantasyPaneKey,pane); } catch { /* storage blocked */ }
+}
+function initFantasyPanes() {
+  let saved=null;
+  try { saved=localStorage.getItem(fantasyPaneKey); } catch { /* storage blocked */ }
+  showFantasyPane(saved);
+  $('fantasyTabs').addEventListener('click',event=>{
+    const pane=event.target.closest('[data-pane]')?.dataset.pane;
+    if(pane)showFantasyPane(pane);
+  });
+}
+
 function initFantasyPicker() {
+  initFantasyPanes();
+  $('fantasyLineupPicker').addEventListener('click',pickLineupTile);
+  $('fantasyTeamColumns').addEventListener('click',editTeamSlot);
   initStrategy();
   const refresh=()=>{safeAction(pickFantasyTeam);safeAction(()=>refreshFantasyDecision());};
   $('fantasyTeamSlot').addEventListener('change',()=>{
@@ -1072,6 +1246,7 @@ function initFantasyPicker() {
   setInterval(()=>{
     if(!fantasyDecision.saving && !document.hidden && $('view-fantasy').classList.contains('active')){
       safeAction(()=>refreshFantasyDecision());
+      safeAction(refreshFantasyTeams);
     }
   },60000);
   $('fantasyPick').addEventListener('click',()=>safeAction(pickFantasyTeam));
@@ -1084,4 +1259,4 @@ function initFantasyPicker() {
   });
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };
+if (typeof module !== 'undefined' && module.exports) module.exports = { cashValue, chipCalendarGrid, teamColumnView, fantasyPaneFor, toggleLineup, transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };

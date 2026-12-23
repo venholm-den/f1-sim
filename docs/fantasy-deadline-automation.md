@@ -14,6 +14,15 @@ The main forecast CLI checks saved teams after its regular run. Its hourly frequ
 
 Saved comparisons remain under outputs/fantasy_decisions in the team workspace. The deadlines subdirectory contains the separate slot receipts and readiness, skip and error records. It follows the same desktop junction as the teams. Successful retries verify the packet and reuse the receipt even when the market changes. The independent CLI returns a nonzero exit code for review conditions. The regular hourly runner reports these as warnings so a failed Fantasy read cannot block race forecasts.
 
+## Discord moves post and lock reminder
+
+The main forecast CLI also runs `src/app_services/fantasy_alerts.py` after the deadline check. It sends at most two Discord messages per weekend, and only when `--discord` is on:
+
+- **Moves post.** Once every saved team's comparison uses a final pre-lock forecast (FP3, or SQ/FIA on a Sprint weekend), or from 150 minutes before lock at the latest, it posts each team's suggested move against Keep, the gain, the chance to beat Keep and the free-transfer option.
+- **Lock reminder.** From two hours before lock, it lists teams whose free-transfer option has a positive gain and that have not been saved again in the app since the moves post. The app cannot see the official game, so saving the team again is how it learns that the change was made.
+
+It uses `FANTASY_DISCORD_WEBHOOK_URL` when set, otherwise `DISCORD_WEBHOOK_URL`. Receipts live under `outputs/fantasy_decisions/alerts/<season>_<round>_<lock>/`. Delivery is reserved before the request, so an uncertain delivery is flagged for review and never re-sent. A rejected request is retried on the next run. Without `--discord`, or with `python -m scripts.fantasy_prelock --workspace <dir> --alerts`, the messages are written as `moves.preview.json` and `reminder.preview.json` and nothing is sent.
+
 ## Future launch commands
 
 Run from the new sealed snapshot using the interpreter registered with that snapshot. Omit --workspace when the snapshot shares the original team and market archives. Supply --workspace with the desktop data path when teams are stored separately.

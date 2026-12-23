@@ -32,7 +32,7 @@ function fixture() {
     Date:class extends Date {static now(){return clock;}},
     setTimeout(fn,ms){timers.set(fn,ms);return fn;},clearTimeout:fn=>timers.delete(fn),setInterval(){},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
-    safeAction:fn=>pending.push(fn()),renderTable:(id,data)=>{$(id).rows=data.rows;},
+    safeAction:fn=>pending.push(fn()),escapeHtml:String,renderTable:(id,data)=>{$(id).rows=data.rows;},
   });
   vm.runInContext(source+'\npickFantasyTeam=async()=>{};',ui);
   ui.initFantasyPicker();

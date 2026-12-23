@@ -115,3 +115,59 @@ test('transfer criteria score fixed moves separately from optimiser agreement', 
   data.lineups.Free.gain.FP3=0;
   assert.match(status({gainFloor:0,winFloor:0,requireSeeds:false}),/Insufficient/);
 });
+
+test('Fantasy panes fall back to the weekly decision', () => {
+  const { fantasyPaneFor } = require('../portable_app/web/fantasy.js');
+  assert.equal(fantasyPaneFor('chips'), 'chips');
+  assert.equal(fantasyPaneFor('data'), 'data');
+  assert.equal(fantasyPaneFor(null), 'week');
+  assert.equal(fantasyPaneFor('research'), 'week');
+});
+
+test('Lineup tiles add, remove and respect the five and two limits', () => {
+  const { toggleLineup } = require('../portable_app/web/fantasy.js');
+  const kinds = { NOR:'driver', PIA:'driver', VER:'driver', LEC:'driver', HAM:'driver', ALB:'driver', MCL:'constructor', MER:'constructor', FER:'constructor' };
+  assert.deepEqual(toggleLineup(['NOR'], 'PIA', 'driver', kinds).codes, ['NOR', 'PIA']);
+  assert.deepEqual(toggleLineup(['NOR', 'PIA'], 'NOR', 'driver', kinds).codes, ['PIA']);
+  const full = toggleLineup(['NOR','PIA','VER','LEC','HAM'], 'ALB', 'driver', kinds);
+  assert.deepEqual(full.codes, ['NOR','PIA','VER','LEC','HAM']);
+  assert.match(full.message, /Remove a driver first/);
+  assert.match(toggleLineup(['MCL','MER'], 'FER', 'constructor', kinds).message, /holds 2/);
+});
+
+test('Team columns lead with the suggested move against Keep', () => {
+  const { teamColumnView } = require('../portable_app/web/fantasy.js');
+  const empty = teamColumnView({ slot: 'T2', saved_at: null, options: [] });
+  assert.equal(empty.saved, false);
+  assert.equal(empty.headline, 'No team saved for this weekend');
+  const keep = { name: 'Keep', assets: [], boost: 'NOR', transfers_in: [], transfers_out: [], projected: 100, gain: 0 };
+  const swap = { name: 'Paid transfers allowed', assets: [], boost: 'VER', transfers_in: ['VER'], transfers_out: ['GAS'],
+    projected: 108, gain: 8, win: 0.64, p10: -6, p90: 21 };
+  const view = teamColumnView({ slot: 'T1', name: 'Main', saved_at: '2026-11-28T10:00:00Z', held: ['NOR'],
+    held_boost: 'NOR', bank: 0.4, free_transfers: 2, primary_stage: 'FP3', suggested: swap.name, options: [keep, swap] });
+  assert.equal(view.title, 'T1 · Main');
+  assert.equal(view.headline, 'Out GAS / In VER');
+  assert.equal(view.gain, 8);
+  assert.deepEqual(view.range, [-6, 21]);
+  assert.deepEqual(view.rows.map(row => row.suggested), [false, true]);
+  const stay = teamColumnView({ slot: 'T1', saved_at: 'x', held: [], options: [keep, swap], suggested: 'Keep' });
+  assert.equal(stay.headline, 'Keep');
+  assert.equal(stay.gain, null);
+});
+
+test('Chip grid puts each planned chip under its round and values the bank', () => {
+  const { chipCalendarGrid, cashValue } = require('../portable_app/web/fantasy.js');
+  const grid = chipCalendarGrid([
+    { round: 5, event: 'A', sprint: true, chip: 'no_negative', gain: 12 },
+    { round: 6, event: 'B', chip: null, gain: null },
+    { round: 7, event: 'C', chip: 'final_fix', gain: 4 },
+    { round: 8, event: 'D', chip: 'autopilot', gain: null },
+  ]);
+  assert.deepEqual(grid.rounds.map(r => r.round), [5, 6, 7, 8]);
+  assert.deepEqual(grid.rows.map(r => r.chip), ['no_negative', 'autopilot', 'final_fix']);
+  assert.deepEqual(grid.rows[0].cells, [{ kind: 'play', gain: 12 }, null, null, null]);
+  assert.deepEqual(grid.rows[1].cells[3], { kind: 'reassess' });
+  assert.deepEqual(grid.rows[2].cells[2], { kind: 'review' });
+  assert.deepEqual(chipCalendarGrid(null), { rounds: [], rows: [] });
+  assert.deepEqual(cashValue(10), { races: 10, points: 17 });
+});

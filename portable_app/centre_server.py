@@ -18,7 +18,7 @@ METHODS = {'lab_state','lab_start','lab_status','lab_results','lab_cancel','lab_
            'replay_sessions','replay_load','replay_lap','replay_radio','weekend_schedule','accuracy_state','archive_replay_start','driver_intel',
            'training_state','training_start', 'automation_state','automation_load','automation_preferences',
            'fantasy_state','fantasy_refresh','fantasy_open','championship_odds','fantasy_team','fantasy_decision','fantasy_starting_team',
-           'fantasy_season_evidence','fantasy_strategy','fantasy_readiness','fantasy_research','season_comparison','validation_2027',
+           'fantasy_season_evidence','fantasy_teams','fantasy_strategy','fantasy_readiness','fantasy_research','season_comparison','validation_2027',
            'research_state'}
 
 

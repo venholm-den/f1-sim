@@ -1414,6 +1414,11 @@ class PortableWebApi:
         settings = self._fantasy_plan_settings(plan) if mode == 'current' else {}
         return strategy(self._jobs.root, self._fantasy_workspace(), settings, used_chips, mode, model)
 
+    def fantasy_teams(self):
+        from src.app_services.fantasy_decisions import teams_overview
+
+        return teams_overview(self._jobs.root, self._fantasy_workspace())
+
     def fantasy_season_evidence(self):
         from src.app_services.fantasy_decisions import season_evidence
 

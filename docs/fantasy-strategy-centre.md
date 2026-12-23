@@ -1,6 +1,6 @@
 # Fantasy Strategy Centre
 
-In the source Workbench, open **Fantasy → Fantasy Strategy Centre**. Choose **Historical example** to explore a synthetic US Grand Prix team with three races remaining in view. It uses a reconstructed 2026 FP3 forecast, independent of personal teams and current market availability. The displayed seed agreement refers to the opening transfer plan and boost. Mark a chip as spent and rerun the example to compare the alternatives.
+In the source Workbench, open **Fantasy → Chips and plan ahead**. Choose **Historical example** to explore a synthetic US Grand Prix team with three races remaining in view. It uses a reconstructed 2026 FP3 forecast, independent of personal teams and current market availability. The displayed seed agreement refers to the opening transfer plan and boost. Mark a chip as spent and rerun the example to compare the alternatives.
 
 For **Plan my team**, enter five drivers, two constructors, a held double-points driver, bank and remaining transfers. Clear asset locks and exclusions. Set the used chips for the selected slot. These settings last for the session only. The panel does not contact a Fantasy account, save a decision or change the selected team. It invalidates results when inputs change or when a lock or quote expires.
 
@@ -22,3 +22,8 @@ The example was built from the joint replay with scripts.strategy_example and sc
 .\.venv\Scripts\python.exe -m pytest -q tests/test_strategy_service.py tests/test_fantasy_chip_strategy.py tests/test_joint_replay.py
 node --test tests/fantasy_strategy.test.cjs
 ~~~
+
+## Chip guide and chip grid
+
+The Chips and plan ahead pane opens with a **chip guide**: each chip's average gain per season against playing no chip, and when it pays, from the 2023 to 2026 replay study in `docs/fantasy-season-strategy.md`. Chips marked as used are struck through. After a plan runs, the **chip grid** shows the remaining rounds as columns and each planned chip under its round with its estimated gain. Below the grid, a bank value line prices $1m at about 1.7 points per remaining round, the study's estimate. The round-by-round list remains under **Round by round**.
+
