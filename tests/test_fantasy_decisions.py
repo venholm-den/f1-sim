@@ -414,7 +414,7 @@ def test_teams_overview_shows_each_saved_team_move_against_keep(tmp_path, monkey
         'constructors': [{'code': c, 'price': 10., 'points': p} for c, p in zip(codes[6:], points[6:])]}}, {}))
 
     empty = decisions.teams_overview(tmp_path, tmp_path)
-    assert [team['slot'] for team in empty['teams']] == ['T1', 'T2']
+    assert [team['slot'] for team in empty['teams']] == ['T1', 'T2', 'T3']
     assert all(team['saved_at'] is None for team in empty['teams'])
 
     held = codes[:5] + codes[-2:]
@@ -422,10 +422,90 @@ def test_teams_overview_shows_each_saved_team_move_against_keep(tmp_path, monkey
                                                        'free_transfers': 0, 'budget': 100, 'include': [],
                                                        'exclude': [], 'boost': True}, empty['weekend'])
     teams = decisions.teams_overview(tmp_path, tmp_path)['teams']
-    first, second = teams
+    first, second, _tool = teams
     assert second['saved_at'] is None and first['held'] == held
     options = {option['name']: option for option in first['options']}
     assert options['Keep']['gain'] == 0
     assert options[decisions.PAID_ALLOWED]['transfers_in'] == ['FFF']
     assert options[decisions.PAID_ALLOWED]['gain'] == 33  # +23 swap, +20 boost on FFF, -10 penalty
     assert first['suggested'] == decisions.PAID_ALLOWED and first['primary_stage'] == 'FP3'
+
+
+def test_tool_team_starts_each_weekend_from_its_last_frozen_pick(tmp_path, monkeypatch):
+    now = datetime(2026, 11, 27, 12, tzinfo=timezone.utc)
+    event = {'season': 2026, 'round': 22, 'event': 'Qatar Grand Prix',
+             'lock': (now + timedelta(days=1)).isoformat(), 'open': True}
+    codes = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'ONE', 'TWO']
+    rows = [{'source': 'official', 'season': '2026', 'round': '22', 'code': code, 'name': code,
+             'asset_id': str(i), 'asset_type': 'driver' if i < 6 else 'constructor', 'price': '10',
+             'is_active': 'false' if code == 'FFF' else 'true', 'points_status': 'unavailable',
+             'captured_at': (now - timedelta(minutes=5)).isoformat()} for i, code in enumerate(codes)]
+    monkeypatch.setattr(decisions, 'utc_now', lambda: now)
+    monkeypatch.setattr(decisions, '_weekend', lambda *_: event)
+    monkeypatch.setattr(decisions, 'history', lambda _: (rows, {}, []))
+    assert decisions.roll_tool_team(tmp_path, tmp_path)['status'] == 'no_previous_pick'
+
+    # Round 21's frozen pick used one of two free transfers, so one carries over.
+    pick = {'weekend': {**event, 'round': 21}, 'selected_action': decisions.PAID_ALLOWED, 'free_transfers': 2,
+            'lineups': {decisions.PAID_ALLOWED: {'assets': ['AAA', 'BBB', 'CCC', 'DDD', 'FFF', 'ONE', 'TWO'],
+                                                'boost': 'FFF', 'bank_left': 1.4, 'transfers_in': ['FFF'],
+                                                'transfers_out': ['EEE']}}}
+    monkeypatch.setattr(decisions, '_previous_tool_pick', lambda *_: pick)
+    rolled = decisions.roll_tool_team(tmp_path, tmp_path)
+    assert rolled['status'] == 'rolled' and rolled['free_transfers'] == 3
+    assert rolled['boost'] == 'AAA'  # The held 2x driver is inactive, so the boost moves to an active one.
+    saved = decisions.starting_team(tmp_path, tmp_path)['saved']['T3']
+    assert saved['name'] == 'Tool team'
+    assert saved['plan']['current'] == pick['lineups'][decisions.PAID_ALLOWED]['assets']
+    assert saved['plan']['bank'] == 1.4
+    assert decisions.roll_tool_team(tmp_path, tmp_path)['status'] == 'already_saved'
+
+
+def test_previous_tool_pick_reads_only_earlier_verified_t3_receipts(tmp_path, monkeypatch):
+    event = {'season': 2026, 'round': 22}
+    folder = tmp_path / 'outputs/fantasy_decisions'
+    for name, rnd, slot in [('a', 20, 'T3'), ('b', 21, 'T3'), ('c', 22, 'T3'), ('d', 21, 'T1')]:
+        (folder / 'deadlines' / name).mkdir(parents=True)
+        (folder / f'{name}.json').write_text(json.dumps({'plan': {'free_transfers': rnd - 19}}))
+        (folder / 'deadlines' / name / f'{slot}.json').write_text(json.dumps(
+            {'file': f'{name}.json', 'team_slot': slot, 'packet_sha256': name}))
+    monkeypatch.setattr(decisions, 'replay_decision', lambda path: {
+        'packet_sha256': path.stem, 'weekend': {'season': 2026, 'round': {'a': 20, 'b': 21, 'c': 22, 'd': 21}[path.stem]}})
+    pick = decisions._previous_tool_pick(tmp_path, event)
+    assert pick['weekend']['round'] == 21 and pick['free_transfers'] == 2
+
+
+def test_market_board_lists_points_range_price_estimate_and_holders(tmp_path, monkeypatch):
+    import numpy as np
+
+    now = datetime(2026, 11, 27, 12, tzinfo=timezone.utc)
+    event = {'season': 2026, 'round': 22, 'event': 'Qatar Grand Prix',
+             'lock': (now + timedelta(days=1)).isoformat(), 'open': True}
+    codes = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'ONE', 'TWO']
+    rows = [{'source': 'official', 'season': '2026', 'round': '22', 'code': code, 'name': code,
+             'asset_id': str(i), 'asset_type': 'driver' if i < 6 else 'constructor', 'price': str(10 + i),
+             'is_active': 'true', 'points_status': 'unavailable',
+             'captured_at': (now - timedelta(minutes=5)).isoformat()} for i, code in enumerate(codes)]
+    monkeypatch.setattr(decisions, 'utc_now', lambda: now)
+    monkeypatch.setattr(decisions, '_weekend', lambda *_: event)
+    monkeypatch.setattr(decisions, 'history', lambda _: (rows, {}, []))
+    draws = tmp_path / 'draws.npz'
+    np.savez(draws, drivers=np.array(codes[:6]), driver_points=np.tile(np.arange(10.), (6, 1)),
+             constructors=np.array(['Team One', 'Team Two']), constructor_points=np.zeros((2, 10)))
+
+    def projections(*_args, draw_files=None, **_kwargs):
+        draw_files['FP3'] = (draws, sha256(draws.read_bytes()).hexdigest())
+        return ({'FP3': {'drivers': [{'code': c, 'points': p} for c, p in zip(codes[:6], [5, 25, 9, 7, 6, 4])],
+                         'constructors': [{'code': 'ONE', 'team': 'Team One', 'points': 30},
+                                          {'code': 'TWO', 'team': 'Team Two', 'points': 12}]}}, {})
+    monkeypatch.setattr(decisions, '_projections', projections)
+    decisions.starting_team(tmp_path, tmp_path, 'T2', {'current': codes[:5] + codes[6:], 'held_boost': 'BBB',
+        'bank': 0, 'free_transfers': 2, 'budget': None, 'include': [], 'exclude': [], 'boost': True}, event)
+    board = decisions.market_board(tmp_path, tmp_path)
+    assert board['stage'] == 'FP3'
+    assert [row['code'] for row in board['rows']][:2] == ['BBB', 'CCC']
+    bbb = board['rows'][0]
+    assert bbb['points'] == 25 and bbb['value'] == round(25 / 11, 2) and bbb['held_by'] == ['T2']
+    assert bbb['range'] == [0.9, 8.1]
+    assert bbb['price_change'] is None  # Too little history to fit the price model.
+    assert board['rows'][-2]['code'] == 'ONE' and board['rows'][-2]['range'] == [0.0, 0.0]

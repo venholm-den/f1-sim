@@ -1415,9 +1415,16 @@ class PortableWebApi:
         return strategy(self._jobs.root, self._fantasy_workspace(), settings, used_chips, mode, model)
 
     def fantasy_teams(self):
-        from src.app_services.fantasy_decisions import teams_overview
+        from src.app_services.fantasy_decisions import roll_tool_team, teams_overview
 
-        return teams_overview(self._jobs.root, self._fantasy_workspace())
+        # The tool team starts from its last frozen pick as soon as the new market is quoted.
+        tool = roll_tool_team(self._jobs.root, self._fantasy_workspace())
+        return {**teams_overview(self._jobs.root, self._fantasy_workspace()), 'tool_team': tool}
+
+    def fantasy_market_board(self):
+        from src.app_services.fantasy_decisions import market_board
+
+        return market_board(self._jobs.root, self._fantasy_workspace())
 
     def fantasy_season_evidence(self):
         from src.app_services.fantasy_decisions import season_evidence

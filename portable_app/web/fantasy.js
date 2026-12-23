@@ -681,7 +681,7 @@ function applyStartingTeam(data) {
   const weekend=data.weekend;
   $('fantasyStartingDeadline').textContent=weekend ? `${weekend.event} · Round ${weekend.round} · ${weekend.open?'Team lock':'Team locked'} ${startingDate.format(new Date(weekend.lock))}` : 'Waiting for the next official Fantasy deadline.';
   for(const option of $('fantasyTeamSlot').options) {
-    const name=data.saved[option.value]?.name;
+    const name=data.saved[option.value]?.name || (option.value==='T3'?'Tool team':'');
     option.textContent=name ? `${option.value} · ${name}` : option.value;
   }
 }
@@ -737,7 +737,7 @@ async function openFantasyPicker() {
       fields.forEach(id=>$(id).disabled=false);
     }
   }
-  await Promise.all([pickFantasyTeam(),refreshFantasyDecision(),refreshFantasyTeams()]);
+  await Promise.all([pickFantasyTeam(),refreshFantasyDecision(),refreshFantasyTeams(),refreshFantasyBoard()]);
 }
 
 async function saveStartingTeam() {
@@ -758,7 +758,7 @@ async function saveStartingTeam() {
       storeFantasyDrafts();
       if(startingTeam.slot===slot)$('fantasyStartingStatus').textContent=`Saved ${startingDate.format(new Date(data.saved[slot].saved_at))}.`;
     }
-    await Promise.all([refreshFantasyDecision(),refreshFantasyTeams()]);
+    await Promise.all([refreshFantasyDecision(),refreshFantasyTeams(),refreshFantasyBoard()]);
   } catch(error) {
     if(request!==startingTeam.request)return;
     invalidateDecision('Starting team could not be saved. Refresh before comparing.');
@@ -776,7 +776,7 @@ function loadMyFantasyTeam() {
     startingTeam.slot='T1';
     if(!startingTeam.weekend)return;
     const saved=JSON.parse(localStorage.getItem(myTeamKey+'/'+weekendKey(startingTeam.weekend))||'null');
-    if(saved?.drafts){startingTeam.drafts=saved.drafts;startingTeam.slot=saved.slot==='T2'?'T2':'T1';startingTeam.selected=true;}
+    if(saved?.drafts){startingTeam.drafts=saved.drafts;startingTeam.slot=['T2','T3'].includes(saved.slot)?saved.slot:'T1';startingTeam.selected=true;}
   } catch { /* storage blocked */ }
 }
 const strategyChipNames={
@@ -1141,8 +1141,13 @@ const fantasyPaneKey='raceworkbench.fantasyPane';
 // Side-by-side team columns: each saved team's suggested move against Keep.
 const fantasyTeams={request:0};
 function teamColumnView(team) {
-  const view={slot:team.slot, title:team.name?`${team.slot} · ${team.name}`:team.slot, saved:Boolean(team.saved_at), rows:[]};
-  if(!team.saved_at){view.headline='No team saved for this weekend';view.note='Edit to build it from tiles.';return view;}
+  const name=team.name || (team.slot==='T3'?'Tool team':'');
+  const view={slot:team.slot, title:name?`${team.slot} · ${name}`:team.slot, saved:Boolean(team.saved_at), rows:[]};
+  if(!team.saved_at){
+    view.headline='No team saved for this weekend';
+    view.note=team.slot==='T3'?'Save its first team once. After that it starts each weekend from its own frozen pick.':'Edit to build it from tiles.';
+    return view;
+  }
   view.held=team.held;
   view.boost=team.held_boost;
   view.bank=team.bank;
@@ -1172,7 +1177,6 @@ function renderTeamColumns(data) {
     return `<article class="team-col${view.saved?'':' empty'}" data-slot="${escapeHtml(view.slot)}"><header><h3>${escapeHtml(view.title)}</h3><button type="button" data-edit-slot="${escapeHtml(view.slot)}">Edit</button></header>
       ${facts}<p class="team-col-move"><span>Suggested</span><strong>${escapeHtml(view.headline)}</strong></p>${numbers}${view.note?`<p class="footnote">${escapeHtml(view.note)}</p>`:''}${table}</article>`;
   });
-  html.push(`<article class="team-col empty planned"><header><h3>Tool team</h3></header><p class="team-col-move"><span>Coming for 2027</span><strong>Picks and freezes its own team</strong></p></article>`);
   $('fantasyTeamColumns').innerHTML=html.join('');
 }
 
@@ -1188,6 +1192,40 @@ async function refreshFantasyTeams() {
   } catch(error) {
     if(request!==fantasyTeams.request)return;
     $('fantasyTeamsStatus').textContent=String(error?.message||error).replace(/^Error:\s*/,'');
+  }
+}
+
+// Market board: every priced asset with expected points, range and estimated next price.
+const fantasyBoard={request:0};
+function boardRows(data) {
+  // Column names avoid the shared table formatter's percent rule for P10 and P90.
+  const money=v=>v==null?null:Number(v).toFixed(1);
+  const change=v=>v==null?null:`${v>0?'+':v<0?'−':''}$${Math.abs(v).toFixed(1)}m`;
+  return (data?.rows||[]).map(row=>({
+    Asset:row.code, Type:row.asset_type==='driver'?'Driver':'Constructor', Price:money(row.price),
+    'Expected points':row.points==null?null:Number(row.points).toFixed(1),
+    'Pts per $m':row.value==null?null:Number(row.value).toFixed(2),
+    'Low points (P10)':row.range?Number(row.range[0]).toFixed(1):null,
+    'High points (P90)':row.range?Number(row.range[1]).toFixed(1):null,
+    'Next price':money(row.next_price),
+    'Change':row.next_price==null?null:change(row.price_change ?? 0),
+    'Held by':(row.held_by||[]).join(' '),
+  }));
+}
+
+async function refreshFantasyBoard() {
+  const request=++fantasyBoard.request;
+  try {
+    const data=await api().fantasy_market_board();
+    if(request!==fantasyBoard.request)return;
+    const rows=boardRows(data);
+    $('fantasyBoardStatus').textContent=!data.weekend ? 'Waiting for the next official Fantasy deadline.' : data.message || (data.stage
+      ? `${data.stage} forecast · ${rows.length} assets · next price is the walk-forward estimate${data.price_model?'':' (not enough completed rounds yet, so prices are held)'}`
+      : 'Prices only. Expected points appear once a forecast is ready.');
+    renderTable('fantasyBoardTable',{columns:Object.keys(rows[0]||{}),rows});
+  } catch(error) {
+    if(request!==fantasyBoard.request)return;
+    $('fantasyBoardStatus').textContent=String(error?.message||error).replace(/^Error:\s*/,'');
   }
 }
 
@@ -1259,4 +1297,4 @@ function initFantasyPicker() {
   });
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { cashValue, chipCalendarGrid, teamColumnView, fantasyPaneFor, toggleLineup, transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };
+if (typeof module !== 'undefined' && module.exports) module.exports = { boardRows, cashValue, chipCalendarGrid, teamColumnView, fantasyPaneFor, toggleLineup, transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };

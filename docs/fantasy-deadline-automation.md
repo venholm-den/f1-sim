@@ -14,6 +14,10 @@ The main forecast CLI checks saved teams after its regular run. Its hourly frequ
 
 Saved comparisons remain under outputs/fantasy_decisions in the team workspace. The deadlines subdirectory contains the separate slot receipts and readiness, skip and error records. It follows the same desktop junction as the teams. Successful retries verify the packet and reuse the receipt even when the market changes. The independent CLI returns a nonzero exit code for review conditions. The regular hourly runner reports these as warnings so a failed Fantasy read cannot block race forecasts.
 
+## Tool team (T3)
+
+T3 is run by the tool. Save its first team once in Fantasy, like T1 or T2. After that, each deadline check and each visit to Fantasy starts T3 for the new weekend from its own frozen pick. The pick comes from the latest earlier weekend's verified T3 receipt in the deadlines folder. It carries forward that pick's selected lineup and its bank. Free transfers become 2 plus at most one unused transfer carried over. If the held 2× driver is no longer active, the boost moves to the first active held driver. If an asset has left the official market, the roll stops with `needs_review` and T3 must be saved by hand. The normal deadline checks then compare and freeze T3 like any saved team, and the Discord moves post includes it. It does not play chips, and there is still no route to submit it to the official game, so the moves must be entered there by hand.
+
 ## Discord moves post and lock reminder
 
 The main forecast CLI also runs `src/app_services/fantasy_alerts.py` after the deadline check. It sends at most two Discord messages per weekend, and only when `--discord` is on:
