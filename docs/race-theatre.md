@@ -4,7 +4,7 @@ Start **Launch F1 Sim.cmd** from the main checkout. In **Replay → Session repl
 
 ![Chase camera in the 2026 Qatar Grand Prix replay](images/app/race-theatre.jpg)
 
-Pilot builds must use the standard cars only, under the pilot's no-branding rule. The McLaren model below is a source-checkout extra: `portable_app/web/mcl39.glb` is ignored by Git and the replay falls back to the standard cars when it is absent. The build script copies the whole `portable_app\web` folder, so move `mcl39.glb` out of it before building a pilot release.
+Pilot builds must use the standard cars only, under the pilot's no-branding rule. The McLaren model below is a source-checkout extra: `portable_app/web/mcl39.glb` is ignored by Git and the replay falls back to the standard cars when it is absent. Pilot releases must not include `mcl39.glb`; see the build notes in [Run the portable app](portable-app.md).
 
 [Watch the Monza launch and first chicane](design/screenshots/theatre-mcl39-monza.mp4). This silent 12-second clip uses the archived 2025 Norris lap and three camera angles. It was rendered frame by frame.
 
