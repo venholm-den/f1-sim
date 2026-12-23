@@ -20,6 +20,18 @@ if (Test-Path -LiteralPath $ReleasePath) {
     throw "Release already exists at $ReleasePath. Choose a new -Name; builds never overwrite a release."
 }
 
+# Local-only files in portable_app\web that must never ship. The McLaren MCL39
+# fan model (mcl39.glb) is gitignored and stays on the developer's PC; pilot
+# builds carry no team branding, so the build bundles a staged copy of the web
+# folder without it. Race Theatre falls back to its generic car when it is absent.
+$WebExclude = @("mcl39.glb")
+$WebStage = Join-Path $WorkPath "web"
+New-Item -ItemType Directory -Path $WebStage -Force | Out-Null
+Copy-Item -Path (Join-Path $ProjectRoot "portable_app\web\*") -Destination $WebStage -Recurse -Force
+foreach ($Excluded in $WebExclude) {
+    Get-ChildItem -LiteralPath $WebStage -Recurse -Force -Filter $Excluded | Remove-Item -Force
+}
+
 & $Python -m PyInstaller `
     --noconfirm `
     --clean `
@@ -37,7 +49,7 @@ if (Test-Path -LiteralPath $ReleasePath) {
     --add-data "data\retirement_labels\verified_outcomes_v1.csv;data\retirement_labels" `
     --add-data "data\fia_documents\fia_document_index.csv;data\fia_documents" `
     --add-data "assets;assets" `
-    --add-data "portable_app\web;portable_app\web" `
+    --add-data "$WebStage;portable_app\web" `
     --add-data "src;src" `
     --add-data "scripts;scripts" `
     --add-data "main.py;." `
@@ -52,6 +64,14 @@ if (Test-Path -LiteralPath $ReleasePath) {
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller failed with exit code $LASTEXITCODE"
 }
+
+$Leaked = Get-ChildItem -LiteralPath $ReleasePath -Recurse -Force -File |
+    Where-Object { $WebExclude -contains $_.Name -or $_.Extension -eq ".glb" }
+if ($Leaked) {
+    $Names = ($Leaked | ForEach-Object { $_.FullName }) -join ", "
+    throw "Release contains local-only model files: $Names"
+}
+Remove-Item -LiteralPath $WebStage -Recurse -Force -ErrorAction SilentlyContinue
 
 Write-Host ""
 Write-Host "Build complete: dist\$Name\$Name.exe"

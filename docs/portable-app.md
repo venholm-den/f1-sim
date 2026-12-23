@@ -70,6 +70,8 @@ dist\F1RaceSimulatorPortable\F1RaceSimulatorPortable.exe
 
 This is a folder-style PyInstaller onedir app. Keep the whole `dist\F1RaceSimulatorPortable\` folder together when sharing it.
 
+The build bundles a staged copy of `portable_app\web` without the local-only McLaren model (`mcl39.glb`), so pilot builds keep to the no-branding rule while your copy stays in the checkout. The script stops with an error if any `.glb` file still reaches the release folder.
+
 ## What the App Provides
 
 - Race setup and run controls.
