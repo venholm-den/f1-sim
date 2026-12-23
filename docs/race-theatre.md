@@ -2,11 +2,15 @@
 
 Start **Launch F1 Sim.cmd** from the main checkout. In **Replay → Session replay**, choose **Ride Monza ’25** if the 2025 Italian Grand Prix race is in the active archive. Otherwise select a saved session with car and position telemetry. A timing-only download keeps the original running order, events and lap chart.
 
-![Norris cockpit at Monza](design/screenshots/theatre-mcl39-cockpit.jpg)
+![Chase camera in the 2026 Qatar Grand Prix replay](images/app/race-theatre.jpg)
+
+Pilot builds must use the standard cars only, under the pilot's no-branding rule. The McLaren model below is a source-checkout extra: `portable_app/web/mcl39.glb` is ignored by Git and the replay falls back to the standard cars when it is absent. Pilot releases must not include `mcl39.glb`; see the build notes in [Run the portable app](portable-app.md).
 
 [Watch the Monza launch and first chicane](design/screenshots/theatre-mcl39-monza.mp4). This silent 12-second clip uses the archived 2025 Norris lap and three camera angles. It was rendered frame by frame.
 
-## McLaren cockpit
+## McLaren cockpit (source checkout only)
+
+![Norris cockpit at Monza](design/screenshots/theatre-mcl39-cockpit.jpg)
 
 **Ride Monza ’25** opens on Norris. Select Norris or Piastri in a 2025 session with **Balanced** or **High detail** to see the MCL39 concept badge. The halo, suspension, body and tyres come from the imported model. The steering wheel and telemetry display are custom. The two drivers share the concept livery. Other teams, other seasons, Performance mode and missing assets use the standard cars.
 
@@ -33,7 +37,7 @@ Changing the preset rebuilds the scene at the same time. The helmet, suspension 
 - Read speed, gear and RPM on the dash. The lower bars show brake activation in red and throttle in green. Brake is a switch, not pressure. Instruments operate up to 4×. Engine sound is optional and synthesised from recorded RPM and throttle up to 2×.
 - **Close racing** finds sustained proximity for the selected driver. Choose a moment to start ten seconds before closest approach, then press Play. **Swap cars** preserves the time. Separation is straight-line distance, so this can include lapped cars and parallel parts of a circuit. It does not establish a pass.
 
-![Chase camera](design/screenshots/theatre-mcl39-chase.jpg)
+![Chase camera](design/screenshots/theatre-v2-chase.jpg)
 
 ## Footage and radio
 
