@@ -823,7 +823,13 @@ def _team_card(slot, snapshot, data):
             'win': outcome.get('win'), 'p10': outcome.get('p10'), 'p90': outcome.get('p90')})
     # The suggestion is the highest projected option; Keep wins ties so no move is made for nothing.
     best = max(card['options'], key=lambda option: (option['projected'] or float('-inf'), option['name'] == KEEP))
-    card.update(primary_stage=primary, suggested=best['name'], selected_action=data.get('selected_action'))
+    selected = data.get('selected_action')
+    sprint_keep = selected == KEEP and bool((data.get('weekend') or {}).get('sprint'))
+    if sprint_keep:
+        # The live policy holds every team on a Sprint weekend, and T3 freezes Keep.
+        # Suggesting a transfer here would send T3's game team away from its own record.
+        best = next(option for option in card['options'] if option['name'] == KEEP)
+    card.update(primary_stage=primary, suggested=best['name'], selected_action=selected, sprint_keep=sprint_keep)
     return card
 
 
@@ -868,6 +874,20 @@ def _previous_tool_pick(local, event):
     return best[1] if best else None
 
 
+def _earlier_tool_start(local, event):
+    """Whether T3 was saved as a starting team for an earlier weekend."""
+    for path in (Path(local) / 'outputs/fantasy_decisions').glob('*.json'):
+        try:
+            record = json.loads(path.read_text(encoding='utf-8'))
+            week = record['weekend']
+            if (record.get('record_type') == 'starting_team' and record.get('team_slot') == TOOL_SLOT
+                    and (week['season'], week['round']) < (event['season'], event['round'])):
+                return True
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+    return False
+
+
 def roll_tool_team(local, market_workspace, *, now=None):
     """Start the tool team from last weekend's frozen pick once this weekend's market is quoted.
 
@@ -882,6 +902,12 @@ def roll_tool_team(local, market_workspace, *, now=None):
         return {'status': 'already_saved'}
     previous = _previous_tool_pick(local, event)
     if not previous:
+        if _earlier_tool_start(local, event):
+            # T3 ran before but last weekend's pick was never frozen, for example
+            # when no deadline check ran in the final window. Say so instead of
+            # letting T3 drop out of the weekend without a word.
+            return {'status': 'needs_review', 'requires_review': True,
+                    'message': 'T3 has no frozen pick from an earlier weekend. Save T3 by hand.'}
         return {'status': 'no_previous_pick'}
     lineup = previous['lineups'][previous['selected_action']]
     rules = FANTASY_SCORING['team']

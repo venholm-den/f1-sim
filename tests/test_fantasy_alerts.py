@@ -55,7 +55,10 @@ def test_moves_fall_back_before_lock_and_reminder_skips_teams_saved_since(tmp_pa
     run = lambda: alerts.run_alerts(tmp_path, tmp_path, discord_enabled=True, webhook_url=WEBHOOK, now=state['now'])
     result = run()
     assert result['moves']['ok'] and 'reminder' not in result
+    # The reminder gets an hourly tick of its own, apart from the moves post.
     state['now'] = LOCK - timedelta(minutes=110)
+    assert 'reminder' not in run()
+    state['now'] = LOCK - timedelta(minutes=58)
     state['overview'] = overview('FP2', saved_at=LOCK - timedelta(minutes=120))
     assert 'reminder' not in run()
     state['overview'] = overview('FP2')
@@ -80,3 +83,18 @@ def test_preview_without_discord_and_retry_after_a_rejected_post(tmp_path, monke
     assert run()['moves']['ok'] is True
     state['response'] = {'ok': False, 'status': 'url_error'}
     assert run()['moves']['skipped'] is True and len(posts) == 2
+
+
+def test_moves_leave_out_a_missing_chance_and_hold_on_a_sprint_keep(tmp_path, monkeypatch):
+    plain = overview()
+    plain['teams'][0]['options'][1]['win'] = None
+    message = alerts.moves_message(plain)['embeds'][0]['fields'][0]['value']
+    assert '+8.6 pts vs Keep' in message and 'to beat Keep' not in message
+
+    sprint = overview('SQ')
+    sprint['weekend']['sprint'] = True
+    sprint['teams'][0].update(suggested='Keep', sprint_keep=True)
+    message = alerts.moves_message(sprint)['embeds'][0]['fields'][0]['value']
+    assert message.startswith('**Keep · 2× NOR**') and 'Sprint weekend' in message
+    assert 'Free-transfer option' not in message
+    assert alerts.reminder_teams(sprint, None) == []

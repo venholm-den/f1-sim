@@ -20,7 +20,9 @@ from src.fantasy_market import _atomic_json, _collection_lock, instant, utc_now
 FINAL_STAGES = {'FP3', 'SQ', 'FIA'}
 # Post the moves anyway this long before lock, using whatever forecast exists.
 MOVES_FALLBACK = timedelta(minutes=150)
-REMINDER_LEAD = timedelta(hours=2)
+# One hour gives the hourly runner a tick of its own for the reminder (at about
+# T-58), apart from the moves post, which goes out with the final forecast.
+REMINDER_LEAD = timedelta(hours=1)
 EMBED_COLOUR = 0xFF1E3C
 
 
@@ -56,10 +58,15 @@ def moves_message(overview):
             fields.append({'name': title, 'value': team.get('message') or 'Comparison not ready.'})
             continue
         lines = [f"**{_moves(best)}**"]
-        if best['name'] != KEEP:
-            lines.append(f"{_points(best['gain'])} vs Keep · {_chance(best['win'])} to beat Keep")
+        if team.get('sprint_keep'):
+            lines.append('Sprint weekend: hold the team, as the live policy does.')
+        elif best['name'] != KEEP:
+            gain = f"{_points(best['gain'])} vs Keep"
+            # Older forecasts saved no simulation draws, so there is no chance to show.
+            lines.append(gain if best['win'] is None else f"{gain} · {_chance(best['win'])} to beat Keep")
         free = options.get(FREE)
-        if free and free['name'] != best['name'] and free['transfers_in']:
+        if (not team.get('sprint_keep') and free and free['name'] != best['name']
+                and free['transfers_in']):
             lines.append(f"Free-transfer option: {_moves(free)} ({_points(free['gain'])})")
         lines.append(f"Held: {' '.join(team['held'])} · bank ${team.get('bank') or 0:.1f}m · "
                      f"{team.get('free_transfers')} free · {team.get('primary_stage')} forecast")
@@ -78,7 +85,7 @@ def reminder_teams(overview, moves_posted_at):
     """
     due = []
     for team in overview['teams']:
-        if not team.get('saved_at') or not team.get('free_transfers'):
+        if not team.get('saved_at') or not team.get('free_transfers') or team.get('suggested') == KEEP:
             continue
         if moves_posted_at and instant(team['saved_at']) > instant(moves_posted_at):
             continue
