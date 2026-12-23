@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from src.app_services.simulation_jobs import write_json
 
-OPTIONAL = {'fantasy_collection', 'fantasy_deadline', 'fia_collection', 'ensemble_shadow',
+OPTIONAL = {'fantasy_collection', 'fantasy_deadline', 'fantasy_alerts', 'fia_collection', 'ensemble_shadow',
             'ensemble_shadow_scoring', 'prediction_trial', 'prediction_trial_scoring',
             'prediction_trial_report', 'current_practice', 'weather_update', 'form_shadow'}
 

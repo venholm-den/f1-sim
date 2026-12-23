@@ -164,6 +164,8 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--tick', action='store_true', help='Refresh and capture saved teams near the official deadline.')
     mode.add_argument('--capture', action='store_true', help='Write comparisons for ready teams. The default is read-only.')
+    mode.add_argument('--alerts', action='store_true',
+                      help='Write the Discord moves post and lock reminder as preview files when due. Sends nothing.')
     mode.add_argument('--replay', type=Path, help='Verify and recompute one saved decision without the workspaces.')
     args = parser.parse_args()
     if args.replay:
@@ -172,8 +174,12 @@ def main():
         if not args.workspace:
             parser.error('--workspace is required unless replaying a decision.')
         market = args.market_workspace or args.workspace
-        result = (deadline_tick(args.workspace, market) if args.tick else
-                  capture_saved_teams(args.workspace, market, save=args.capture))
+        if args.alerts:
+            from src.app_services.fantasy_alerts import run_alerts
+            result = run_alerts(args.workspace, market)
+        else:
+            result = (deadline_tick(args.workspace, market) if args.tick else
+                      capture_saved_teams(args.workspace, market, save=args.capture))
     print(json.dumps(result, indent=2))
     return int(bool(result.get("requires_review")))
 

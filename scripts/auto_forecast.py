@@ -127,6 +127,11 @@ def main() -> int:
                 result['fantasy_deadline'] = deadline_tick(root, root)
             except Exception as exc:
                 result['fantasy_deadline'] = {'status': 'error', 'error_type': type(exc).__name__}
+            try:
+                from src.app_services.fantasy_alerts import run_alerts
+                result['fantasy_alerts'] = run_alerts(root, root, discord_enabled=args.discord)
+            except Exception as exc:
+                result['fantasy_alerts'] = {'status': 'error', 'error_type': type(exc).__name__}
         if result.get('fia_roster_retry') is not None:
             fia = result.pop('fia_roster_retry')
         if fantasy is not None:
