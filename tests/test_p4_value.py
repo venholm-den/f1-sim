@@ -26,7 +26,30 @@ def test_nulls_are_deterministic_and_preserve_adjustments():
     assert all(abs((inverse[c] - values[c]) + (plain[c] - values[c])) < 1e-9 for c in values)
 
 
-def test_price_model_uses_only_completed_weekends():
+def _fixture_market(monkeypatch):
+    """Two small synthetic seasons in which value (points per $1m) drives the next price change."""
+    def market(season):
+        rounds, results = {}, {}
+        for rnd in range(1, 6):
+            rows, points = [], {}
+            for i, kind in enumerate(["driver"] * 4 + ["constructor"] * 2):
+                code = f"{kind[0].upper()}{i}"
+                price = 10. + i + rnd * .1 * (i - 2)
+                rows.append(dict(code=code, asset_type=kind, is_active="true", price=price))
+                points[code] = dict(actual_points=price * (i + 1) * .5)
+            rounds[rnd], results[rnd] = rows, points
+        return results, rounds
+
+    def read_market(_workspace, season):
+        results, rounds = market(season)
+        return results, rounds, {}
+
+    monkeypatch.setattr(p.d, "read_market", read_market)
+    monkeypatch.setattr(p.d, "outcomes", lambda results, rnd, _quote: results[rnd])
+
+
+def test_price_model_uses_only_completed_weekends(monkeypatch):
+    _fixture_market(monkeypatch)
     model = p.PriceModel(2026)
     used = [(s, b) for (s, b) in model.pairs if s < 2026 or b <= 3]
     assert all(b <= 3 for s, b in used if s == 2026)
