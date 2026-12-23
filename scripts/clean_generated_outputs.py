@@ -48,7 +48,6 @@ def main() -> None:
     print("Done.")
     print()
     print("Kept:")
-    print("- assets/images/")
     print("- data/fia_documents/")
     print("- docs/")
     print("- tests/")
