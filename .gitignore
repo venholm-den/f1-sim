@@ -20,7 +20,6 @@ data/cache/
 cache/
 .fastf1/
 fastf1_cache/
-data/fia_documents/cache/
 
 # Generated historical training data and local model artifacts
 data/historical_model/
@@ -36,7 +35,6 @@ outputs/raw_simulation_results.csv
 outputs/fantasy_results.csv
 outputs/raw_*.csv
 outputs/*.pkl
-assets/images-jpg/
 *.sqlite3
 
 # MATLAB / Simulink generated caches
@@ -75,14 +73,6 @@ Thumbs.db
 # One-off local setup script
 setup_project.py
 
-# Keep README preview images committed separately
-!assets/
-!assets/images/
-!assets/images/*
-
-# Editor / OS
-.vscode/
-.DS_Store
 config/classification_checks.json
 
 # Local-only data, scratch work and large media (kept on disk, not in Git)
