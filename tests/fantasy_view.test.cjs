@@ -134,3 +134,23 @@ test('Lineup tiles add, remove and respect the five and two limits', () => {
   assert.match(full.message, /Remove a driver first/);
   assert.match(toggleLineup(['MCL','MER'], 'FER', 'constructor', kinds).message, /holds 2/);
 });
+
+test('Team columns lead with the suggested move against Keep', () => {
+  const { teamColumnView } = require('../portable_app/web/fantasy.js');
+  const empty = teamColumnView({ slot: 'T2', saved_at: null, options: [] });
+  assert.equal(empty.saved, false);
+  assert.equal(empty.headline, 'No team saved for this weekend');
+  const keep = { name: 'Keep', assets: [], boost: 'NOR', transfers_in: [], transfers_out: [], projected: 100, gain: 0 };
+  const swap = { name: 'Paid transfers allowed', assets: [], boost: 'VER', transfers_in: ['VER'], transfers_out: ['GAS'],
+    projected: 108, gain: 8, win: 0.64, p10: -6, p90: 21 };
+  const view = teamColumnView({ slot: 'T1', name: 'Main', saved_at: '2026-11-28T10:00:00Z', held: ['NOR'],
+    held_boost: 'NOR', bank: 0.4, free_transfers: 2, primary_stage: 'FP3', suggested: swap.name, options: [keep, swap] });
+  assert.equal(view.title, 'T1 · Main');
+  assert.equal(view.headline, 'Out GAS / In VER');
+  assert.equal(view.gain, 8);
+  assert.deepEqual(view.range, [-6, 21]);
+  assert.deepEqual(view.rows.map(row => row.suggested), [false, true]);
+  const stay = teamColumnView({ slot: 'T1', saved_at: 'x', held: [], options: [keep, swap], suggested: 'Keep' });
+  assert.equal(stay.headline, 'Keep');
+  assert.equal(stay.gain, null);
+});

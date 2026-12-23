@@ -736,7 +736,7 @@ async function openFantasyPicker() {
       fields.forEach(id=>$(id).disabled=false);
     }
   }
-  await Promise.all([pickFantasyTeam(),refreshFantasyDecision()]);
+  await Promise.all([pickFantasyTeam(),refreshFantasyDecision(),refreshFantasyTeams()]);
 }
 
 async function saveStartingTeam() {
@@ -757,7 +757,7 @@ async function saveStartingTeam() {
       storeFantasyDrafts();
       if(startingTeam.slot===slot)$('fantasyStartingStatus').textContent=`Saved ${startingDate.format(new Date(data.saved[slot].saved_at))}.`;
     }
-    await refreshFantasyDecision();
+    await Promise.all([refreshFantasyDecision(),refreshFantasyTeams()]);
   } catch(error) {
     if(request!==startingTeam.request)return;
     invalidateDecision('Starting team could not be saved. Refresh before comparing.');
@@ -1089,6 +1089,69 @@ function initStrategy() {
 // The Fantasy view is split into panes so the weekly decision is not buried under planning and data.
 const fantasyPanes=['week','chips','review','data'];
 const fantasyPaneKey='raceworkbench.fantasyPane';
+// Side-by-side team columns: each saved team's suggested move against Keep.
+const fantasyTeams={request:0};
+function teamColumnView(team) {
+  const view={slot:team.slot, title:team.name?`${team.slot} · ${team.name}`:team.slot, saved:Boolean(team.saved_at), rows:[]};
+  if(!team.saved_at){view.headline='No team saved for this weekend';view.note='Edit to build it from tiles.';return view;}
+  view.held=team.held;
+  view.boost=team.held_boost;
+  view.bank=team.bank;
+  view.free=team.free_transfers;
+  const options=team.options||[];
+  if(!options.length){view.headline='Waiting for the comparison';view.note=team.message||'Forecasts or prices are not ready yet.';return view;}
+  const suggested=options.find(o=>o.name===team.suggested)||options[0];
+  view.headline=suggested.name==='Keep'?'Keep':transferMoves(suggested.name,suggested,true);
+  view.suggestedName=suggested.name;
+  view.gain=suggested.name==='Keep'?null:suggested.gain;
+  view.chance=suggested.name==='Keep'?null:suggested.win;
+  view.range=suggested.p10==null?null:[suggested.p10,suggested.p90];
+  view.stage=team.primary_stage;
+  view.rows=options.map(o=>({name:o.name, move:transferMoves(o.name,o,true), boost:o.boost||'—',
+    projected:o.projected, gain:o.name==='Keep'?null:o.gain, chance:o.name==='Keep'?null:o.win,
+    suggested:o.name===suggested.name}));
+  return view;
+}
+
+function renderTeamColumns(data) {
+  const columns=(data?.teams||[]).map(teamColumnView);
+  const html=columns.map(view=>{
+    const facts=view.saved?`<p class="team-col-held">${escapeHtml((view.held||[]).join(' · '))}${view.boost?` <small>2× ${escapeHtml(view.boost)}</small>`:''}</p>
+      <p class="team-col-meta">Bank $${Number(view.bank||0).toFixed(1)}m · ${escapeHtml(String(view.free ?? '—'))} free transfers${view.stage?` · ${escapeHtml(view.stage)} forecast`:''}</p>`:'';
+    const numbers=view.gain==null&&view.chance==null?'':`<p class="team-col-numbers"><b>${escapeHtml(optionalPoints(view.gain))}</b><span>${escapeHtml(outcomePercent(view.chance))} to beat Keep</span>${view.range?`<span>P10 ${escapeHtml(signedPoints(view.range[0]))} · P90 ${escapeHtml(signedPoints(view.range[1]))}</span>`:''}</p>`;
+    const table=view.rows.length?`<table class="team-col-table"><thead><tr><th>Option</th><th>Move</th><th>2×</th><th>xPts</th><th>vs Keep</th><th>Beat Keep</th></tr></thead><tbody>${view.rows.map(row=>`<tr${row.suggested?' class="suggested"':''}><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.move)}</td><td>${escapeHtml(row.boost)}</td><td>${row.projected==null?'—':Number(row.projected).toFixed(1)}</td><td>${escapeHtml(row.gain==null?'—':signedPoints(row.gain))}</td><td>${escapeHtml(row.chance==null?'—':outcomePercent(row.chance))}</td></tr>`).join('')}</tbody></table>`:'';
+    return `<article class="team-col${view.saved?'':' empty'}" data-slot="${escapeHtml(view.slot)}"><header><h3>${escapeHtml(view.title)}</h3><button type="button" data-edit-slot="${escapeHtml(view.slot)}">Edit</button></header>
+      ${facts}<p class="team-col-move"><span>Suggested</span><strong>${escapeHtml(view.headline)}</strong></p>${numbers}${view.note?`<p class="footnote">${escapeHtml(view.note)}</p>`:''}${table}</article>`;
+  });
+  html.push(`<article class="team-col empty planned"><header><h3>Tool team</h3></header><p class="team-col-move"><span>Coming for 2027</span><strong>Picks and freezes its own team</strong></p></article>`);
+  $('fantasyTeamColumns').innerHTML=html.join('');
+}
+
+async function refreshFantasyTeams() {
+  const request=++fantasyTeams.request;
+  $('fantasyTeamsStatus').textContent='Comparing every saved team…';
+  try {
+    const data=await api().fantasy_teams();
+    if(request!==fantasyTeams.request)return;
+    renderTeamColumns(data);
+    const ready=data.teams.filter(team=>team.options?.length).length;
+    $('fantasyTeamsStatus').textContent=data.weekend?`${data.weekend.event} · ${ready} of ${data.teams.length} teams compared`:'Waiting for the next official Fantasy deadline.';
+  } catch(error) {
+    if(request!==fantasyTeams.request)return;
+    $('fantasyTeamsStatus').textContent=String(error?.message||error).replace(/^Error:\s*/,'');
+  }
+}
+
+function editTeamSlot(event) {
+  const slot=event.target.closest('[data-edit-slot]')?.dataset.editSlot;
+  if(!slot)return;
+  const select=$('fantasyTeamSlot');
+  select.value=slot;
+  select.dispatchEvent(new Event('change'));
+  $('fantasyMine').open=true;
+  $('fantasyMine').scrollIntoView?.({behavior:'smooth',block:'center'});
+}
+
 function fantasyPaneFor(name) { return fantasyPanes.includes(name) ? name : 'week'; }
 function showFantasyPane(name) {
   const pane=fantasyPaneFor(name);
@@ -1109,6 +1172,7 @@ function initFantasyPanes() {
 function initFantasyPicker() {
   initFantasyPanes();
   $('fantasyLineupPicker').addEventListener('click',pickLineupTile);
+  $('fantasyTeamColumns').addEventListener('click',editTeamSlot);
   initStrategy();
   const refresh=()=>{safeAction(pickFantasyTeam);safeAction(()=>refreshFantasyDecision());};
   $('fantasyTeamSlot').addEventListener('change',()=>{
@@ -1133,6 +1197,7 @@ function initFantasyPicker() {
   setInterval(()=>{
     if(!fantasyDecision.saving && !document.hidden && $('view-fantasy').classList.contains('active')){
       safeAction(()=>refreshFantasyDecision());
+      safeAction(refreshFantasyTeams);
     }
   },60000);
   $('fantasyPick').addEventListener('click',()=>safeAction(pickFantasyTeam));
@@ -1145,4 +1210,4 @@ function initFantasyPicker() {
   });
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { fantasyPaneFor, toggleLineup, transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };
+if (typeof module !== 'undefined' && module.exports) module.exports = { teamColumnView, fantasyPaneFor, toggleLineup, transferCriteria, stabilityNote, decisionRows, fantasyAnswers, riskRewardPoints, signedPoints, sprintKeepDefault, transferRiskRows };

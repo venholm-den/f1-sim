@@ -119,6 +119,7 @@
 <section class="view" id="view-fantasy">
 <nav class="fantasy-tabs" id="fantasyTabs" aria-label="Fantasy sections"><button type="button" class="fantasy-tab" data-pane="week" aria-pressed="true">This week</button><button type="button" class="fantasy-tab" data-pane="chips" aria-pressed="false">Chips and plan ahead</button><button type="button" class="fantasy-tab" data-pane="review" aria-pressed="false">Review</button><button type="button" class="fantasy-tab" data-pane="data" aria-pressed="false">Market data</button></nav>
 <div class="fantasy-pane" data-pane="week">
+<section class="panel fantasy-teams" aria-labelledby="fantasyTeamsTitle"><div class="panel-header"><div><h2 id="fantasyTeamsTitle">My teams this week</h2><p id="fantasyTeamsStatus" class="panel-subtitle" role="status"></p></div></div><div id="fantasyTeamColumns" class="team-columns"></div></section>
 <section class="panel fantasy-starting" aria-labelledby="fantasyStartingTitle">
 <div class="panel-header"><div><h2 id="fantasyStartingTitle">Starting team</h2><p id="fantasyStartingDeadline" class="panel-subtitle"></p></div></div>
 <div class="form-grid"><label>My team<select id="fantasyTeamSlot"><option value="T1">T1</option><option value="T2">T2</option></select></label><label>Bank ($m)<input id="fantasyBank" type="number" min="0" step="0.1" value="0"></label><label>Free transfers<input id="fantasyFree" type="number" min="0" step="1" value="2"></label><label>Current 2× driver<select id="fantasyHeldBoost"><option value="">Choose driver</option></select></label></div>

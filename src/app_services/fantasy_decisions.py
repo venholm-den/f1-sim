@@ -796,3 +796,48 @@ def capture_saved_teams(local, market_workspace, *, save=False, now=None):
                 status['message'] = str(exc)
         result['teams'][slot] = status
     return result
+
+
+def _team_card(slot, snapshot, data):
+    """Summarise one saved team's best move against Keep for the side-by-side columns."""
+    plan = snapshot['plan']
+    card = {'slot': slot, 'name': snapshot.get('name', ''), 'saved_at': snapshot['saved_at'],
+            'held': plan['current'], 'held_boost': plan.get('held_boost'), 'bank': plan.get('bank'),
+            'free_transfers': plan.get('free_transfers'), 'readiness': data.get('readiness'),
+            'quote_time': data.get('quote_time'), 'message': data.get('message'), 'options': []}
+    primary = data.get('primary_stage')
+    lineups = data.get('lineups') or {}
+    if not primary or KEEP not in lineups:
+        return card
+    outcomes = (data.get('keep_comparison') or {}).get('outcomes') or {}
+    for name, lineup in lineups.items():
+        outcome = outcomes.get(name) or {}
+        card['options'].append({
+            'name': name, 'assets': lineup['assets'], 'boost': lineup['boost'],
+            'transfers_in': lineup['transfers_in'], 'transfers_out': lineup['transfers_out'],
+            'transfer_penalty': lineup['transfer_penalty'], 'bank_left': lineup.get('bank_left'),
+            'projected': lineup['projected'].get(primary), 'gain': lineup['gain'].get(primary),
+            'win': outcome.get('win'), 'p10': outcome.get('p10'), 'p90': outcome.get('p90')})
+    # The suggestion is the highest projected option; Keep wins ties so no move is made for nothing.
+    best = max(card['options'], key=lambda option: (option['projected'] or float('-inf'), option['name'] == KEEP))
+    card.update(primary_stage=primary, suggested=best['name'], selected_action=data.get('selected_action'))
+    return card
+
+
+def teams_overview(local, market_workspace, *, now=None):
+    """Every team slot's move against Keep for this weekend, for the side-by-side view."""
+    now = now or utc_now()
+    event = _weekend(market_workspace, now)
+    snapshots = _starting_snapshots(local, event, now)
+    teams = []
+    for slot in TEAM_SLOTS:
+        snapshot = snapshots.get(slot)
+        if not snapshot:
+            teams.append({'slot': slot, 'saved_at': None, 'options': []})
+            continue
+        try:
+            data = comparison(local, market_workspace, {**snapshot['plan'], 'team_slot': slot}, now=now)
+        except ValueError as exc:
+            data = {'message': str(exc)}
+        teams.append(_team_card(slot, snapshot, data))
+    return {'weekend': event, 'teams': teams}
