@@ -213,3 +213,21 @@ def test_backtest_scores_a_season_cut():
     assert rows.loc[rows['driver'].eq('AAA'), 'actual_gain'].item() == 50
     summary = summarise(rows)
     assert summary['cuts'] == 1 and summary['combined'] == pytest.approx(summary['title_brier'] + summary['top3_brier'])
+
+
+def test_results_only_rounds_take_the_detailed_team_names(tmp_path):
+    from src.championship_odds import harmonise_team_names
+    write_session(tmp_path, 2026, 1, 'R', classification(1, list(TEAMS)))
+    jolpica = classification(2, list(TEAMS)).rename(columns={'Abbreviation': 'driverCode', 'TeamName': 'constructorName'})
+    jolpica['constructorName'] = jolpica['constructorName'].map({'Alpha': 'Alpha F1 Team', 'Bravo': 'Bravo', 'Charlie': 'Charlie Racing'})
+    write_session(tmp_path, 2026, 2, 'R', jolpica, mode='results')
+    now = pd.Timestamp('2026-03-01') + pd.Timedelta(weeks=5)
+    results, _, _ = season_inputs(tmp_path, 2026, now=now, schedule=schedule(2), fetch=offline)
+    assert sorted(results['Team'].unique()) == ['Alpha', 'Bravo', 'Charlie']
+    _, teams = standings(results)
+    assert len(teams) == 3
+    # A driver who moved team mid-season votes with the team of the nearest round.
+    frame = pd.DataFrame({'round': [1, 4, 2, 2], 'Driver': ['AAA', 'AAA', 'AAA', 'BBB'],
+                          'Team': ['Alpha', 'Bravo', 'Alpha Team', 'Alpha Team']})
+    renamed = harmonise_team_names(frame, pd.Series([True, True, False, False]))
+    assert renamed['Team'].tolist() == ['Alpha', 'Bravo', 'Alpha', 'Alpha']

@@ -93,6 +93,33 @@ def normalise_results(frame: pd.DataFrame) -> pd.DataFrame:
     return output[columns].reset_index(drop=True)
 
 
+def harmonise_team_names(results: pd.DataFrame, reference: pd.Series) -> pd.DataFrame:
+    """Rename teams in non-reference rows to the names the reference rows use.
+
+    Jolpica and FastF1 name some constructors differently ('Red Bull' and 'Red Bull
+    Racing', 'RB F1 Team' and 'Racing Bulls'), which would split one constructor in
+    two. A non-reference team takes the reference name its drivers raced under that
+    season; teams whose drivers never appear in reference rows keep their name.
+    """
+    reference = reference.reindex(results.index, fill_value=False).astype(bool)
+    if results.empty or reference.all() or not reference.any():
+        return results
+    known = results.loc[reference, ['round', 'Driver', 'Team']].drop_duplicates(['round', 'Driver'])
+    names = set(known['Team'])
+    other = results.loc[~reference & ~results['Team'].isin(names), ['round', 'Driver', 'Team']]
+    if other.empty:
+        return results
+    # Each driver's reference team in the nearest round, so a mid-season move still votes right.
+    nearest = pd.merge_asof(other.reset_index().sort_values('round'),
+                            known.rename(columns={'Team': 'reference'}).sort_values('round'),
+                            on='round', by='Driver', direction='nearest')
+    votes = nearest.dropna(subset=['reference']).groupby('Team')['reference'].agg(lambda names: names.mode().iloc[0])
+    output = results.copy()
+    renamed = ~reference & output['Team'].isin(votes.index)
+    output.loc[renamed, 'Team'] = output.loc[renamed, 'Team'].map(votes)
+    return output
+
+
 def standings(results: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Current drivers' and constructors' points and race wins."""
     races = results[results['session'].eq('R')]

@@ -251,3 +251,34 @@ def test_provider_pause_retains_sessions_saved_without_telemetry(root, monkeypat
     assert result['status'] == 'paused' and result['downloaded'] == result['incomplete_telemetry'] == 2
     assert result['failed'] == 0 and library.inventory(root)['totals']['sessions'] == 2
     assert all('HTTP 401' in e['message'] for e in result['errors'])
+
+
+def test_rejected_detailed_race_saves_official_classification(root):
+    def unfinished(task, *_):
+        raise ValueError('Session is not confirmed finished; retry when finalised.')
+    def classification(task):
+        tables, _, _ = fake_fetch(task)
+        return tables, {'venue_source': 'jolpica_classification_schedule'}, []
+    config = {'mode': 'detailed', 'years': [2025]}
+    result = library.download(root, root/'job', config, discover_fn=tasks, fetch_fn=unfinished,
+                              classification_fn=classification, pause_seconds=0)
+    assert result['failed'] == 2 and all(error['classification_saved'] for error in result['errors'])
+    saved = sorted((root/'data/historical_library/2025/results').glob('*/session.json'))
+    assert [library.read_json(p)['round'] for p in saved] == [1, 2]
+    assert all(library.complete(p.parent, verify=True) and library.read_json(p)['mode'] == 'results' for p in saved)
+    # Detailed timing is still marked for retry, and a rerun does not rewrite the classification.
+    assert (root/'data/historical_library/2025/detailed/01_grand_prix_1_R/last_error.json').exists()
+    before = {p: p.read_bytes() for p in saved}
+    again = library.download(root, root/'job', config, discover_fn=tasks, fetch_fn=unfinished,
+                             classification_fn=Mock(side_effect=AssertionError('refetched')), pause_seconds=0)
+    assert all(error['classification_saved'] for error in again['errors'])
+    assert all(p.read_bytes() == data for p, data in before.items())
+
+
+def test_provider_refusal_does_not_try_classification_fallback(root, monkeypatch):
+    from src.app_services.request_meter import RequestMeter
+    monkeypatch.setattr(RequestMeter, 'provider_issue', lambda _: 'Formula 1 timing access refused (HTTP 401)')
+    fallback = Mock()
+    library.download(root, root/'job', {'mode': 'detailed', 'years': [2025]}, discover_fn=tasks,
+                     fetch_fn=Mock(side_effect=ValueError('Session.load')), classification_fn=fallback, pause_seconds=0)
+    fallback.assert_not_called()
