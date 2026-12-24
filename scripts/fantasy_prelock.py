@@ -172,6 +172,40 @@ def _deadline_tick(local, market_workspace):
         return finish('partial')
 
 
+# The pre-lock poller sends the alerts only from here on. The hourly runner
+# covers the earlier moves post; this makes the T-60 reminder land on time.
+QUIET = {'no_open_weekend', 'not_due', 'rules_pending', 'no_saved_teams'}
+
+
+def poll(local, market_workspace, *, discord=False, env_file=None):
+    """One pre-lock poller run: the deadline check, then the alerts when due.
+
+    The hourly runner may hold a Fantasy lock at the same moment. That run is
+    left alone and the next poll, a minute or two later, does the work."""
+    try:
+        result = deadline_tick(local, market_workspace)
+    except RuntimeError as exc:
+        if 'already running' not in str(exc):
+            raise
+        return {'status': 'busy'}
+    if not discord or result.get('status') in QUIET:
+        return result
+    if env_file is not None:
+        from dotenv import load_dotenv
+        if not Path(env_file).is_file():
+            raise ValueError('The selected environment file does not exist.')
+        load_dotenv(env_file)
+    from src.app_services.fantasy_alerts import run_alerts
+    try:
+        alerts = run_alerts(local, market_workspace, discord_enabled=True)
+    except RuntimeError as exc:
+        if 'already running' not in str(exc):
+            raise
+        alerts = {'status': 'busy'}
+    review = result.get('requires_review') or alerts.get('requires_review')
+    return {**result, 'fantasy_alerts': alerts, 'requires_review': bool(review)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--workspace', type=Path, help='Workspace with the saved Fantasy teams.')
@@ -182,7 +216,12 @@ def main():
     mode.add_argument('--alerts', action='store_true',
                       help='Write the Discord moves post and lock reminder as preview files when due. Sends nothing.')
     mode.add_argument('--replay', type=Path, help='Verify and recompute one saved decision without the workspaces.')
+    parser.add_argument('--discord', action='store_true',
+                        help='With --tick, also send the moves post and lock reminder when due.')
+    parser.add_argument('--env-file', type=Path, help='Dotenv file with the Discord webhook, for --discord.')
     args = parser.parse_args()
+    if (args.discord or args.env_file) and not args.tick:
+        parser.error('--discord and --env-file go with --tick.')
     if args.replay:
         result = replay_decision(args.replay)
     else:
@@ -192,9 +231,10 @@ def main():
         if args.alerts:
             from src.app_services.fantasy_alerts import run_alerts
             result = run_alerts(args.workspace, market)
+        elif args.tick:
+            result = poll(args.workspace, market, discord=args.discord, env_file=args.env_file)
         else:
-            result = (deadline_tick(args.workspace, market) if args.tick else
-                      capture_saved_teams(args.workspace, market, save=args.capture))
+            result = capture_saved_teams(args.workspace, market, save=args.capture)
     print(json.dumps(result, indent=2))
     return int(bool(result.get("requires_review")))
 

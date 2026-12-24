@@ -1,6 +1,6 @@
 # Fantasy deadline automation
 
-This source change does not enable a task. Existing sealed versions do not include it. A future rollout needs verified season rules and an official game deadline, a new runtime with its own suite, and separate activation. Do not point a checkout script at an older runtime's libraries.
+This source change does not enable a task by itself. Sealed versions from before 24 December 2026 do not include the poller alerts. A future rollout needs verified season rules and an official game deadline, a new runtime with its own suite, and separate activation. Do not point a checkout script at an older runtime's libraries.
 
 ## Capture policy
 
@@ -42,5 +42,17 @@ The prelock command without --tick is a read-only readiness preview. The followi
 ~~~powershell
 & $Python -m scripts.forecast_runtime prelock --tick
 ~~~
+
+Add `--discord --env-file C:\code_project\f1-sim\.env.automation` and the same run also sends the moves post and the lock reminder when due, as the hourly runner does. It only does so in the last 90 minutes before lock, so the reminder goes out at T-60 rather than on whichever hourly run comes next. If the hourly runner holds the Fantasy lock at that moment, the poll returns `busy` and the next one does the work.
+
+## Pre-lock poller task
+
+`scripts\install_fantasy_prelock_task.ps1` registers the poller as the Windows task `F1 Sim - Fantasy Pre-lock`. It runs the command above every two minutes with `pythonw.exe`, so no console window flashes up. The runtime check accepts `pythonw.exe` beside the `python.exe` the runtime was sealed with. Outside the 90 minutes before a lock each run exits at once, so the task can stay on all season. It does not change the hourly task.
+
+~~~powershell
+.\scripts\install_fantasy_prelock_task.ps1 -RuntimePath C:\code_project\f1-sim-runtimes\NEW_VERSION
+~~~
+
+The script refuses a runtime that is not sealed, fails verification, or predates the poller alerts. Before replacing a task of the same name it exports it to `outputs\model_rollout\<stamp>-fantasy-prelock\task-before.xml`, and it writes the new definition beside it. `-Disabled` installs it switched off. `-Remove` exports the task and unregisters it.
 
 The same launcher offers fp3, practice-grid and boxbox modes. They route to their packaged commands after verification. The legacy practice-grid trial remains pinned to its original 2026 fit and its reviewed event map. Do not reuse the fit or infer future deadlines for a new season.
