@@ -63,7 +63,7 @@ def test_lap_details_split_into_practice_sessions():
     assert provenance['applied'] and blended.set_index('Driver').grid_position['D00'] == 1
 
 
-def test_run_config_accepts_the_candidate_only_on_the_established_engine():
+def test_run_config_accepts_the_candidate_and_rejects_unknown_values():
     import pytest
     from functools import partial
     from src.run_config import ModelSettings
@@ -72,5 +72,4 @@ def test_run_config_accepts_the_candidate_only_on_the_established_engine():
     assert settings(prelock_grid_model='practice_blend_v1').prelock_grid_model == 'practice_blend_v1'
     with pytest.raises(ValueError):
         settings(prelock_grid_model='other')
-    with pytest.raises(ValueError):
-        settings(prelock_grid_model='practice_blend_v1', race_engine='agent_laps_v1')
+

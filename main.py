@@ -970,7 +970,8 @@ def main() -> None:
         )
 
     prelock_grid = None
-    if app_config.model.prelock_grid_model == 'practice_blend_v1':
+    # Tested on the established engine only; the other engines keep their own grid handling.
+    if app_config.model.prelock_grid_model == 'practice_blend_v1' and app_config.model.race_engine == 'aggregate_legacy':
         from src.practice_grid_blend import apply_prelock_grid, practice_from_lap_details, prior_from_sessions
         all_laps_path = lap_detail_files.get('all_laps')
         all_laps = pd.read_csv(all_laps_path) if all_laps_path and Path(all_laps_path).is_file() else None

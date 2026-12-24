@@ -124,8 +124,6 @@ class ModelSettings:
         if self.race_engine == 'agent_laps_v1' and (self.shared_noise_model != 'off'
                                                      or self.grid_sampling_model != 'off'):
             raise ValueError('Shared noise and grid sampling apply to the aggregate engine only.')
-        if self.prelock_grid_model != 'off' and self.race_engine != 'aggregate_legacy':
-            raise ValueError('The pre-qualifying grid candidate was tested on the established engine only.')
         if self.track_profile_model not in {'active', 'calibrated_v1'}:
             raise ValueError('Unknown track_profile_model; choose active or calibrated_v1.')
         if self.weather_model not in {'session_legacy', 'race_window_v1'}:
@@ -154,7 +152,6 @@ class AppConfig:
             or self.model.shared_noise_model != 'off'
             or self.model.grid_sampling_model != 'off'
             or self.model.grid_penalty_model != 'off'
-            or self.model.prelock_grid_model != 'off'
             or self.model.sprint_model != 'off'
             or self.model.track_profile_model != 'active')
         if next_candidate and self.outputs.post_to_discord:
