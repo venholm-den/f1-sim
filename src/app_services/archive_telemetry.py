@@ -11,7 +11,9 @@ from src.app_services import historical_library as library
 from src.venues import canonical_venue
 
 
-MAX_LAP_DIAGONALS = 8
+MAX_FROZEN_SHARE = 0.1  # of consecutive samples that do not move; a sound feed has about 0.001
+MAX_SPEED = 1500        # position units (0.1 m) per second, well above any F1 car
+JUMP_ALLOWANCE = 300    # position units a step may add through uneven sample timing
 
 
 def _seconds(series):
@@ -47,10 +49,10 @@ def _position_samples(position):
     return position.sort_values('seconds').drop_duplicates('seconds')
 
 
-def mostly_frozen(position):
-    """True when a car's feed mostly repeats positions instead of following the car."""
+def frozen_share(position):
+    """Share of consecutive samples in which the car did not move at all."""
     moved = np.linalg.norm(np.diff(position[['X', 'Y']].to_numpy(dtype=float), axis=0), axis=1)
-    return len(moved) > 0 and float(np.median(moved)) == 0
+    return float(np.mean(moved == 0)) if len(moved) else 0.0
 
 
 def _lap_points(position, lap):
@@ -70,9 +72,9 @@ def _lap_points(position, lap):
     distance = np.r_[0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
     if not math.isfinite(distance[-1]) or distance[-1] <= 0:
         return []
-    # A broken feed repeats old positions, so its "lap" zig-zags across the circuit.
-    # Real circuits measure up to about five times their own diagonal.
-    if mostly_frozen(position) or distance[-1] > MAX_LAP_DIAGONALS * np.hypot(np.ptp(xy[:, 0]), np.ptp(xy[:, 1])):
+    # A broken feed holds or repeats old positions and then leaps across the circuit.
+    steps, gaps = np.diff(distance), np.diff(position.seconds.to_numpy(dtype=float))
+    if frozen_share(position) > MAX_FROZEN_SHARE or (steps > MAX_SPEED * gaps + JUMP_ALLOWANCE).any():
         return []
     samples = np.unique(np.linspace(0, len(position)-1, min(450, len(position)), dtype=int))
     s1 = pd.to_numeric(lap.get('Sector1Seconds'), errors='coerce')

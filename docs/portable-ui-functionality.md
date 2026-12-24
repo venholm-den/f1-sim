@@ -49,7 +49,7 @@ the outline and order swaps are counted on a 1 s grid, leaving out pit laps,
 non-green track status, gaps over 3 s and lapping. Each race counts equally.
 A race whose cars sit more than 0.5% of a lap off the outline (median) is left out,
 because its coordinates are shifted and its passes land in the wrong place. So is a
-race whose position feed mostly repeats itself. Such a feed is never used to draw a
+race whose position feed often stands still while the cars are lapping. Such a feed is never used to draw a
 circuit either; the next good session or season supplies the outline. The outline shows first while past races are read. That is a timing-sample proxy,
 not an official overtake count. With no archived race (or a bundled outline) the
 cells fall back to the ends of the three longest straights. Results are cached in
