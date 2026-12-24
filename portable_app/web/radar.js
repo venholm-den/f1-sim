@@ -49,15 +49,20 @@ function radarAt(points, fraction) {
 }
 
 // Free-space grid: 1 where the track (plus clearance) or a placed panel is.
-function radarMask(points, width, height) {
+function radarMask(points, width, height, clear=RADAR_CLEAR) {
   const cols=Math.ceil(width/RADAR_RES), rows=Math.ceil(height/RADAR_RES);
   const canvas=document.createElement('canvas'); canvas.width=cols; canvas.height=rows;
   const ctx=canvas.getContext('2d');
-  ctx.lineWidth=RADAR_CLEAR*2/RADAR_RES; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.strokeStyle='#000';
+  ctx.lineWidth=clear*2/RADAR_RES; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.strokeStyle='#000';
   ctx.beginPath(); points.forEach(([x,y],i)=>i?ctx.lineTo(x/RADAR_RES,y/RADAR_RES):ctx.moveTo(x/RADAR_RES,y/RADAR_RES)); ctx.closePath(); ctx.stroke();
   const pixels=ctx.getImageData(0,0,cols,rows).data, grid=new Uint8Array(cols*rows);
   for (let i=0;i<grid.length;i++) grid[i]=pixels[i*4+3]>0?1:0;
   return {cols, rows, grid};
+}
+
+function radarReserve({cols, rows, grid}, at, el) {
+  const x1=Math.min(cols, Math.ceil((at.x+el.offsetWidth)/RADAR_RES)+2), y1=Math.min(rows, Math.ceil((at.y+el.offsetHeight)/RADAR_RES)+2);
+  for (let y=Math.max(0, Math.floor(at.y/RADAR_RES)); y<y1; y++) grid.fill(1, y*cols+Math.max(0, Math.floor(at.x/RADAR_RES)), y*cols+x1);
 }
 
 function radarPlace(mask, w, h, anchor, bounds) {
@@ -251,7 +256,7 @@ function radarStage() {
           c=radarPlace(mask, ...size(cell), radarAt(fit.points, spots[0].fraction), full);
           if (!c) continue;
         }
-        chosen={fit, compact, t, d, c, mask};
+        chosen={fit, compact, t, d, c};
         break;
       }
       if (chosen) break;
@@ -260,18 +265,16 @@ function radarStage() {
   if (!chosen) { // Too small for every panel: draw the track and stack panels where they fit.
     const fit=radarFit(outline, {x:W*.3,y:0,w:W*.4,h:H}, 1);
     tower.innerHTML=radarTower(true);
-    chosen={fit, compact:true, t:{x:8,y:8}, d:{x:W-dock.offsetWidth-8,y:8}, c:spots.length?{x:8,y:H-cell.offsetHeight-8}:null, mask:radarMask(fit.points,W,H)};
-    const reserve=(p,el)=>{ if (!p) return; const {cols,grid}=chosen.mask;
-      for (let y=Math.floor(p.y/RADAR_RES); y<Math.ceil((p.y+el.offsetHeight)/RADAR_RES)+2 && y<chosen.mask.rows; y++)
-        for (let x=Math.floor(p.x/RADAR_RES); x<Math.ceil((p.x+el.offsetWidth)/RADAR_RES)+2 && x<cols; x++) grid[y*cols+x]=1; };
-    reserve(chosen.t,tower); reserve(chosen.d,dock); reserve(chosen.c,cell);
+    chosen={fit, compact:true, t:{x:8,y:8}, d:{x:W-dock.offsetWidth-8,y:8}, c:spots.length?{x:8,y:H-cell.offsetHeight-8}:null};
   }
-  const {fit, t, d, c, mask}=chosen;
+  const {fit, t, d, c}=chosen;
   tower.innerHTML=radarTower(chosen.compact);
   Object.assign(tower.style,{left:`${t.x}px`,top:`${t.y}px`});
   Object.assign(dock.style,{left:`${d.x}px`,top:`${d.y}px`});
   if (c) Object.assign(cell.style,{left:`${c.x}px`,top:`${c.y}px`});
-  // Callouts for the other hotspots.
+  // Callouts for the other hotspots are small, so they may sit closer to the track than the panels.
+  const mask=radarMask(fit.points, W, H, 24);
+  radarReserve(mask, t, tower); radarReserve(mask, d, dock); if (c) radarReserve(mask, c, cell);
   stage.querySelectorAll('.rp-callout').forEach(el=>el.remove());
   const callouts=[];
   spots.slice(1).forEach((spot,i)=>{
@@ -334,12 +337,18 @@ function renderRadar() {
 async function refreshRadar() {
   const request=++radar.request, label=savedRunLabel(), key=`${label.year}|${label.event}`;
   const jobs=[];
-  if (key!==radar.key) {
-    radar.data=null; radar.error='';
-    jobs.push(api().weekend_radar(label.year, label.event).then(data=>{
-      if (request!==radar.request) return;
-      radar.data=data; radar.key=key; renderRadar();
-    }, error=>{ if (request===radar.request) { radar.error=String(error?.message||error).replace(/^Error:\s*/,''); renderRadar(); } }));
+  if (key!==radar.key && key!==radar.loading) {
+    radar.data=null; radar.error=''; radar.key=null; radar.loading=key;
+    const show=data=>{ if (radar.loading===key) { radar.data=data; renderRadar(); } };
+    // The outline comes back quickly; reading past races for the hotspots can take half a minute.
+    jobs.push(api().weekend_radar(label.year, label.event, true).then(async data=>{
+      show(data);
+      if (data.hotspots?.pending && radar.loading===key) show(await api().weekend_radar(label.year, label.event));
+      if (radar.loading===key) { radar.key=key; radar.loading=null; }
+    }).catch(error=>{
+      if (radar.loading!==key) return;
+      radar.loading=null; radar.error=String(error?.message||error).replace(/^Error:\s*/,''); renderRadar();
+    }));
   }
   if (typeof api().fantasy_teams==='function') jobs.push(api().fantasy_teams().then(data=>{
     if (request!==radar.request) return; radar.teams=data; renderRadar();

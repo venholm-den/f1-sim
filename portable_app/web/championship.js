@@ -63,6 +63,6 @@ async function refreshChampionship(refresh=false) {
 function initChampionship() {
   const now=new Date().getUTCFullYear();
   setOptions($('championshipSeason'),[now,now-1,now-2].map(String),String(now));
-  $('championshipSeason').addEventListener('change',()=>{championship.data=null;safeAction(()=>refreshChampionship());});
+  $('championshipSeason').addEventListener('change',()=>{championship.data=null;safeAction(()=>refreshChampionship());safeAction(refreshDrivers);});
   $('championshipRefresh').addEventListener('click',()=>safeAction(()=>refreshChampionship(true)));
 }

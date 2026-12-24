@@ -77,7 +77,7 @@ Race targets measure evidence coverage. Review for a production model change sta
 
 ## View in Race Workbench
 
-Open **Lab → Research** to switch between driver comparisons, read evidence-linked findings and follow prospective cohort progress. The CLI publishes a read-only `outputs/research_lab/dashboard.json` alongside the registry. `publish` regenerates it. Workbench reads the current data workspace first and then the configured PC workspace, so the desktop environment can display the dashboard without DuckDB.
+Open **Menu → Research** to switch between driver comparisons, read evidence-linked findings and follow prospective cohort progress. The CLI publishes a read-only `outputs/research_lab/dashboard.json` alongside the registry. `publish` regenerates it. Workbench reads the current data workspace first and then the configured PC workspace, so the desktop environment can display the dashboard without DuckDB.
 
 ## Optional Discord delivery
 

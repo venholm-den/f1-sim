@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from src.app_services import historical_library as library
+from src.venues import canonical_venue
 
 
 def _seconds(series):
@@ -90,7 +91,7 @@ def layout(root, year, event, session='Q', venue=None, *, allow_reference=False)
         source_year = saved.get('year')
         if not isinstance(source_year, int) or source_year > year or saved.get('status') != 'complete':
             continue
-        saved_venue = saved.get('venue', {})
+        saved_venue = canonical_venue(saved.get('venue', {}), source_year)
         reference = source_year != year or saved.get('event') != event
         if reference:
             # Historical geometry is a display reference only. Both identities

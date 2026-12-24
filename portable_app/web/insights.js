@@ -39,7 +39,7 @@ function renderDrivers() {
 }
 
 async function refreshDrivers() {
-  const request=++insights.request, year=Number($('driversSeason').value) || null;
+  const request=++insights.request, year=Number($('championshipSeason').value) || null;
   insights.drivers=null; insights.driversError=''; renderDrivers();
   try { const data=await api().driver_intel(year); if (request===insights.request) insights.drivers=data; }
   catch (error) { if (request===insights.request) insights.driversError=String(error?.message || error).replace(/^Error:\s*/,''); }
@@ -298,8 +298,6 @@ async function runScenario() {
 
 function initInsights() {
   const now=new Date().getUTCFullYear();
-  setOptions($('driversSeason'),[now,now-1,now-2,now-3].map(String),String(now));
-  $('driversSeason').addEventListener('change',()=>safeAction(refreshDrivers));
   $('accuracyRefresh').addEventListener('click',()=>safeAction(refreshAccuracy));
   document.querySelectorAll('[data-accuracy-scope]').forEach(el=>el.addEventListener('click',()=>{ insights.accuracyScope=el.dataset.accuracyScope; renderAccuracy(); }));
   $('scenarioOvertaking').addEventListener('input',()=>{ $('scenarioOvertaking').dataset.touched='1'; updateScenarioSummary(); });

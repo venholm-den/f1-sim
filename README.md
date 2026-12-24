@@ -14,28 +14,26 @@ Everything runs on your own PC. There are no accounts, uploads or central server
 
 ## What the app does
 
-The desktop app has eight sections, plus a **Workshop** menu for data sources, historical downloads, model training and settings. It uses the Circuit Radar look: light concrete by default, with a dark theme under Workshop → Settings → Appearance.
+The desktop app has five sections. Everything else, from race setup to model training and settings, is in the **Menu** on the right. It uses the Circuit Radar look: light concrete by default, with a dark theme under Menu → Settings → Appearance.
 
 | Section | What you get |
 | --- | --- |
-| **Weekend** | The Circuit Radar overview (the circuit drawn with where places change hands, podium outlook, Fantasy moves and session-by-session forecast movement), race setup, practice and qualifying pace, weather and risk, and the track map. |
-| **Predict** | Win, podium and finishing-range probabilities, model signals, reliability and tyre strategy for the saved forecast. |
+| **Weekend** | The Circuit Radar: the circuit drawn with where places change hands, podium outlook, Fantasy moves and how the forecast moved after each session. |
+| **Results** | Win, podium and finishing-range probabilities for the saved forecast. |
 | **Fantasy** | Best team within budget, the double-points pick, the pre-lock comparison and the Fantasy Strategy Centre. |
-| **Replay** | Race Theatre, a 3D session replay with onboard cameras and telemetry, plus a race review of completed events. |
-| **Championship** | Current standings and title odds from simulating every remaining race and sprint. |
-| **Drivers** | Season form, points and team-mate head-to-heads from the local race archive. |
-| **Lab** | What-if runs, run comparisons, frozen forecasts and the Research Lab. |
-| **Accuracy** | Frozen forecasts scored against the official classification. |
+| **Replay** | Race Theatre, a 3D session replay with onboard cameras and telemetry. |
+| **Season** | Standings, title odds from simulating every remaining race and sprint, driver form and team-mate head-to-heads. |
+| **Menu** | Race setup, freezing a forecast, what-if runs and comparisons; practice, qualifying, weather, track map and race review; model signals, reliability, tyre strategy, accuracy, research and training; data and settings. |
 
 | | |
 | --- | --- |
-| ![Results](docs/images/app/results.png) **Predict → Results.** Win and podium chances and each driver's likely finishing range. | ![Fantasy team](docs/images/app/fantasy-team.png) **Fantasy.** The best projected team within budget and the double-points pick. |
+| ![Results](docs/images/app/results.png) **Results.** Win and podium chances and each driver's likely finishing range. | ![Fantasy team](docs/images/app/fantasy-team.png) **Fantasy.** The best projected team within budget and the double-points pick. |
 | ![Fantasy Strategy Centre](docs/images/app/strategy-centre.png) **Fantasy Strategy Centre.** A three-round transfer plan and chip options. The historical example works without an open market. | ![Race Theatre](docs/images/app/race-theatre.jpg) **Replay → Race Theatre.** A recorded race rebuilt in 3D with cockpit, chase and map cameras. |
-| ![Championship](docs/images/app/championship.png) **Championship.** Standings and title chances, recalculated from the local archive. | ![Drivers](docs/images/app/drivers.png) **Drivers.** Points, form and team-mate head-to-heads. |
+| ![Championship](docs/images/app/championship.png) **Season.** Standings and title chances, recalculated from the local archive. | ![Drivers](docs/images/app/drivers.png) **Season.** Points, form and team-mate head-to-heads. |
 
 ![What if](docs/images/app/what-if.png)
 
-*Lab → What if: change one setting, run it against the same seed and compare.*
+*Menu → What if: change one setting, run it against the same seed and compare.*
 
 Screenshots were taken on 23 December 2026 from source with a local workspace holding the 2026 season (Singapore forecast, Qatar race replay).
 

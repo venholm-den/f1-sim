@@ -480,14 +480,6 @@ async function continuePairRun() {
   navigate("compare");
 }
 
-function setupNavigation() {
-  document.querySelectorAll("button.nav-item").forEach((button) => {
-    button.addEventListener("click", () => {
-      navigate(button.dataset.view);
-    });
-  });
-}
-
 function setupEvents() {
   $("yearInput").addEventListener("change", () => safeAction(async () => {
     const year = Number($("yearInput").value);
@@ -521,7 +513,6 @@ async function boot() {
   if (state.booted) return;
   state.booted = true;
   initSetupControls();
-  setupNavigation();
   setupEvents();
   initWorkbench();
   if (typeof initRadar === 'function') initRadar();

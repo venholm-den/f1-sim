@@ -1,19 +1,20 @@
-// App shell: top-bar destinations, section tabs, the Workshop menu and shared driver focus.
+// App shell: the five top-bar destinations, the Menu with every other page, and shared driver focus.
 // navigate() (workbench.js) still owns view switching; syncShell() mirrors it in the bar.
 
 function syncShell(view) {
-  const item = document.querySelector(`.sub-nav .nav-item[data-view="${view}"]`);
-  const dest = item?.closest('.nav-group')?.dataset.dest || 'weekend';
   document.querySelectorAll('.dest-item').forEach(el => {
-    const on = el.dataset.dest === dest;
+    const on = el.dataset.first === view;
     el.classList.toggle('active', on);
     el.setAttribute('aria-current', on ? 'page' : 'false');
   });
-  document.querySelectorAll('.sub-nav .nav-group').forEach(group => { group.hidden = group.dataset.dest !== dest; });
-  // A destination with one view needs no tab row.
-  const tabs = document.querySelectorAll(`.sub-nav .nav-group[data-dest="${dest}"] .nav-item`).length;
-  document.querySelector('.sub-nav').hidden = tabs < 2;
-  document.querySelector('.workshop summary').classList.toggle('active', dest === 'workshop');
+  let inMenu = false;
+  document.querySelectorAll('.workshop-item[data-go]').forEach(el => {
+    const on = el.dataset.go === view;
+    inMenu = inMenu || on;
+    el.classList.toggle('active', on);
+    el.setAttribute('aria-current', on ? 'page' : 'false');
+  });
+  document.querySelector('.workshop summary').classList.toggle('active', inMenu);
   // When the destinations overflow and scroll sideways, keep the current one in view.
   const nav = document.querySelector('.dest-nav'), current = nav.querySelector('.dest-item.active');
   if (current && nav.scrollWidth > nav.clientWidth) {
