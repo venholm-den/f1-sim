@@ -118,3 +118,11 @@ def test_shifted_coordinates_are_recognised():
     assert th.outline_offset(points, {'1': car}) < th.MAX_OUTLINE_OFFSET
     assert th.outline_offset(points, {'1': shifted}) > th.MAX_OUTLINE_OFFSET
     assert th.outline_offset(points, {}) == math.inf
+
+
+def test_frozen_feed_is_recognised():
+    points = _oval()
+    car, laps = _car(points, 1, [100.0] * 4, 0.0)
+    held = car.assign(X=car.X.iloc[::4].reindex(car.index).ffill(), Y=car.Y.iloc[::4].reindex(car.index).ffill())
+    assert not th.frozen_feed(laps, {'1': car})
+    assert th.frozen_feed(laps, {'1': held})

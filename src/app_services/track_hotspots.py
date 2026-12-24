@@ -23,10 +23,10 @@ import numpy as np
 import pandas as pd
 
 from src.app_services import historical_library as library
-from src.app_services.archive_telemetry import _position_samples, _seconds
+from src.app_services.archive_telemetry import _position_samples, _seconds, mostly_frozen
 from src.venues import canonical_venue
 
-VERSION = 'track_hotspots_v3'
+VERSION = 'track_hotspots_v4'
 GRID_STEP_SECONDS = 1.0
 MAX_SAMPLE_GAP_SECONDS = 3.0
 SAME_LAP_GAP = 0.05  # laps; larger gaps are lapping, not racing
@@ -250,6 +250,21 @@ def outline_offset(points, positions):
     return float(np.median(nearest) / length)
 
 
+def frozen_feed(laps, positions):
+    """True when most cars' positions stood still for most of the race."""
+    starts = pd.to_numeric(laps.LapStartTimeSeconds, errors='coerce')
+    ends = starts + pd.to_numeric(laps.get('LapTimeSeconds', pd.Series(0, index=laps.index)), errors='coerce').fillna(0)
+    frozen = []
+    for table in positions.values():
+        samples = _position_samples(table)
+        if samples.empty:
+            continue
+        samples = samples[samples.seconds.between(starts.min(), ends.max())]
+        if len(samples) >= 20:
+            frozen.append(mostly_frozen(samples))
+    return bool(frozen) and float(np.mean(frozen)) > .5
+
+
 def _pool_races(found_by_race):
     """Pool passes so that every race with passes carries the same total weight."""
     return [{**item, 'weight': 1.0 / len(found)} for found in found_by_race for item in found]
@@ -288,13 +303,15 @@ def circuit_hotspots(root, year, event, points, venue=None, seasons=4):
             if len(positions) < 2:
                 continue
             status = read('track_status') if 'track_status' in files else None
-            misplaced = outline_offset(points, positions) > MAX_OUTLINE_OFFSET
-            found = [] if misplaced else race_passes(points, read('laps'), positions, status)
+            laps = read('laps')
+            problem = ('frozen positions' if frozen_feed(laps, positions)
+                       else 'shifted coordinates' if outline_offset(points, positions) > MAX_OUTLINE_OFFSET else None)
+            found = [] if problem else race_passes(points, laps, positions, status)
         except (ValueError, KeyError, TypeError, OSError) as exc:
             errors.append(str(exc))
             continue
         races.append({'year': source_year, 'event': saved.get('event'), 'passes': len(found),
-                      'excluded': misplaced})
+                      'excluded': bool(problem), 'problem': problem})
         found_by_race.append(found)
     passes = _pool_races(found_by_race)
     if passes:
@@ -304,7 +321,7 @@ def circuit_hotspots(root, year, event, points, venue=None, seasons=4):
                 'hotspots': hotspots_from_passes(passes),
                 'lapOneShare': round(sum(p['lap'] == 1 for p in passes) / len(passes), 3),
                 'message': f"{len(passes)} on-track passes in {len(used)} archived race{'s' if len(used) != 1 else ''} at this circuit, "
-                           + (f"{left_out} left out for car positions that miss the circuit, " if left_out else '')
+                           + (f"{left_out} left out for unreliable car positions, " if left_out else '')
                            + 'each race weighted equally, green-flag, pit laps excluded. A timing-sample proxy, not an official overtake count.'}
     fallback = {**base, 'hotspots': geometry_hotspots(points)}
     if errors:
