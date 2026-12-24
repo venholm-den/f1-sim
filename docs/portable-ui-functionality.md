@@ -39,6 +39,21 @@ picker decides, IN (locked) and OUT. A risk and reward scatter plots each
 driver's expected points against the P10 to P90 spread of simulated scores, with
 the best team in red. Projections and rules sit under "Show the maths".
 
+Circuit Radar (December 2026): Weekend → Overview is now the Circuit Radar
+screen and the whole app uses its look (light concrete by default, dark asphalt
+under Settings → Appearance, saved in the app settings). The circuit outline comes
+from downloaded telemetry, or from the bundled f1-circuits outline (MIT) when the
+circuit has never been downloaded. Radar cells mark where places changed hands in
+archived races at that circuit from 2022 onward: car positions are projected onto
+the outline and order swaps are counted on a 1 s grid, leaving out pit laps,
+non-green track status, gaps over 3 s and lapping. That is a timing-sample proxy,
+not an official overtake count. With no archived race (or a bundled outline) the
+cells fall back to the ends of the three longest straights. Results are cached in
+outputs/radar_cache. The podium tower, Fantasy dock (T1/T2/T3 moves; Review & save
+and Edit open the Fantasy page on that team), weekend outlook (how many points of
+win chance each frozen session forecast moved, plus race-window rain) and the
+side rails are read from saved files.
+
 Weekend hub and answers (broadcast phase 3): the app now opens on Weekend →
 Overview. Its answer row (favourite, contenders, championship leader, forecast),
 quantile dots for the top four (each dot is 2% of simulated races), win chance,

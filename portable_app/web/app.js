@@ -524,6 +524,7 @@ async function boot() {
   setupNavigation();
   setupEvents();
   initWorkbench();
+  if (typeof initRadar === 'function') initRadar();
   const initial = await api().initial_state();
   state.initial = initial;
   state.reference = initial.modelReference;

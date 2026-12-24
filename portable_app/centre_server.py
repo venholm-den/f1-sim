@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 
 METHODS = {'lab_state','lab_start','lab_status','lab_results','lab_cancel','lab_open_folder','lab_export','lab_historical_events',
            'lab_next_race','lab_share_export',
-           'initial_state','events_for_year','setup_options','setup_track','outputs','start_run','run_status','open_output_dir',
+           'initial_state','events_for_year','setup_options','setup_track','weekend_radar','ui_theme','set_ui_theme','outputs','start_run','run_status','open_output_dir',
            'workbench_status','workbench_data','workbench_open_data','workbench_save','workbench_export',
            'workbench_compare','workbench_weather','workbench_history',
            'historical_state','historical_start','historical_preview','historical_export','historical_open',
@@ -55,7 +55,7 @@ def make_server(api, assets: Path, port=0):
             if name.startswith('fonts/') and name.count('/') == 1 and name.endswith('.woff2') and (assets/name).is_file():
                 # Bundled Barlow faces for the broadcast theme; the app runs offline.
                 self.respond(200,(assets/name).read_bytes(),'font/woff2'); return
-            if '/' in name or name not in {'centre.html','centre.css','centre.js','index.html','app.css','workbench.js','historical.js','training.js','fantasy.js','season-comparison.js','season-comparison.css','championship.js','app.js','pc-runs.js','centre-nocturne.css','tyre-strategy.js','tyre-strategy.css','replay.js','replay.css','theatre.js','circuit.js','theatre-model.js','theatre-gltf.js','mcl39.glb','three.min.js','logo.svg','fonts.css','shell.js','forecast.js','comparison.js','insights.js','research.js','research.css'}:
+            if '/' in name or name not in {'centre.html','centre.css','centre.js','index.html','app.css','workbench.js','historical.js','training.js','fantasy.js','season-comparison.js','season-comparison.css','championship.js','app.js','pc-runs.js','centre-nocturne.css','tyre-strategy.js','tyre-strategy.css','replay.js','replay.css','theatre.js','circuit.js','theatre-model.js','theatre-gltf.js','mcl39.glb','three.min.js','logo.svg','fonts.css','shell.js','forecast.js','comparison.js','insights.js','research.js','research.css','radar.js','radar.css'}:
                 self.respond(404,b'{}'); return
             path = assets/name
             types = {'.glb':'model/gltf-binary','.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}

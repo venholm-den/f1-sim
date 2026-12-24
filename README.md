@@ -14,11 +14,11 @@ Everything runs on your own PC. There are no accounts, uploads or central server
 
 ## What the app does
 
-The desktop app has eight sections, plus a **Workshop** menu for data sources, historical downloads, model training and settings.
+The desktop app has eight sections, plus a **Workshop** menu for data sources, historical downloads, model training and settings. It uses the Circuit Radar look: light concrete by default, with a dark theme under Workshop → Settings → Appearance.
 
 | Section | What you get |
 | --- | --- |
-| **Weekend** | The selected Grand Prix at a glance, race setup, practice and qualifying pace, weather and risk, and the track map. |
+| **Weekend** | The Circuit Radar overview (the circuit drawn with where places change hands, podium outlook, Fantasy moves and session-by-session forecast movement), race setup, practice and qualifying pace, weather and risk, and the track map. |
 | **Predict** | Win, podium and finishing-range probabilities, model signals, reliability and tyre strategy for the saved forecast. |
 | **Fantasy** | Best team within budget, the double-points pick, the pre-lock comparison and the Fantasy Strategy Centre. |
 | **Replay** | Race Theatre, a 3D session replay with onboard cameras and telemetry, plus a race review of completed events. |
@@ -126,7 +126,7 @@ CI runs both suites on pushes to `main` and on every pull request.
 
 ## Data and attribution
 
-Timing data comes from [FastF1](https://github.com/theOehrly/Fast-F1) and the F1 live-timing service, results from [Jolpica](https://github.com/jolpica/jolpica-f1) (CC BY-NC-SA) and weather from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Formula 1 content is for personal, non-commercial use and raw timing data is never redistributed. See [Data sources](docs/data-sources.md).
+Timing data comes from [FastF1](https://github.com/theOehrly/Fast-F1) and the F1 live-timing service, results from [Jolpica](https://github.com/jolpica/jolpica-f1) (CC BY-NC-SA) and weather from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Circuit outlines for circuits you have not downloaded come from [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, `data/circuit_outlines`), and the Overpass fonts are under the SIL Open Font Licence. Formula 1 content is for personal, non-commercial use and raw timing data is never redistributed. See [Data sources](docs/data-sources.md).
 
 ## Licence
 

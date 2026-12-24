@@ -6,3 +6,6 @@
 @font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/BarlowCondensed-600-latin.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/BarlowCondensed-700-latin.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:800;font-display:swap;src:url(fonts/BarlowCondensed-800-latin.woff2) format("woff2")}
+/* Bundled Overpass and Overpass Mono variable faces (SIL OFL 1.1, see fonts/OFL-Overpass.txt and fonts/OFL-OverpassMono.txt). */
+@font-face{font-family:"Overpass";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/Overpass-latin.woff2) format("woff2")}
+@font-face{font-family:"Overpass Mono";font-style:normal;font-weight:300 700;font-display:swap;src:url(fonts/OverpassMono-latin.woff2) format("woff2")}
