@@ -343,3 +343,28 @@ def load_recent_race_sessions(
         )
 
     return loaded
+
+
+def load_recent_qualifying_sessions(target_year: int, target_round: int, count: int = 5) -> list:
+    """Up to ``count`` earlier Grand Prix qualifying sessions, newest first, for the pre-lock grid.
+
+    Missing or unreadable sessions are skipped; the caller treats an empty list
+    as "no qualifying history" rather than an error.
+    """
+    enable_fastf1_cache()
+    loaded = []
+    for year in [target_year, target_year - 1]:
+        try:
+            schedule = _normalise_schedule(year)
+        except Exception:
+            continue
+        if year == target_year:
+            schedule = schedule[schedule["RoundNumber"] < target_round]
+        for _, row in schedule.sort_values("RoundNumber", ascending=False).iterrows():
+            if len(loaded) >= count:
+                return loaded
+            try:
+                loaded.append(_load_fastf1_session(year, int(row["RoundNumber"]), "Q"))
+            except Exception:
+                continue
+    return loaded

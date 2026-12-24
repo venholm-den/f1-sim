@@ -33,6 +33,31 @@ def _number(value: Any) -> float | None:
     return parsed if np.isfinite(parsed) else None
 
 
+def non_start_points(scoring: dict | None = None) -> float:
+    """Points for a listed driver who neither qualifies nor starts (2026: -5 and -20)."""
+    rules = FANTASY_SCORING if scoring is None else scoring
+    return float(rules['quali_not_classified_penalty']) + float(rules['dnf_penalty'])
+
+
+def _stand_ins(driver_prices: dict, drivers: pd.DataFrame) -> dict[str, tuple[str, str]]:
+    """Forecast drivers with no price who replace a priced, unprojected driver of the same team.
+
+    A late substitute (Hirakawa for Ocon, Mexico 2026) races before the game adds
+    him, so the forecast and the market disagree on one seat. Only an exact
+    one-for-one swap within a team is matched; anything else stays missing.
+    """
+    projected = set(drivers.Driver.astype(str))
+    unpriced = drivers[~drivers.Driver.astype(str).isin(driver_prices.keys())]
+    unprojected = {code: row for code, row in driver_prices.items()
+                   if code not in projected and str(row.get('is_active', True)).casefold() not in ('false', '0')}
+    matches = {}
+    for team, group in unpriced.groupby(unpriced.Team.map(team_key)):
+        seats = [code for code, row in unprojected.items() if team_key(row.get('team')) == team]
+        if len(group) == 1 and len(seats) == 1:
+            matches[str(group.Driver.iloc[0])] = (seats[0], str(group.Team.iloc[0]))
+    return matches
+
+
 def market_assets(
     market: list[dict],
     drivers: pd.DataFrame,
@@ -51,9 +76,12 @@ def market_assets(
     missing = []
 
     priced_drivers = []
+    stand_ins = _stand_ins(driver_prices, drivers)
     for row in drivers.itertuples():
         quote = driver_prices.get(str(row.Driver))
         points = _number(row.avg_fantasy_points)
+        if quote is None and str(row.Driver) in stand_ins:
+            continue
         if quote is None or points is None:
             missing.append(str(row.Driver))
             continue
@@ -61,6 +89,12 @@ def market_assets(
                                'price': float(quote['price']), 'points': points,
                                'floor': _number(getattr(row, 'fantasy_floor_p10', None)),
                                'ceiling': _number(getattr(row, 'fantasy_ceiling_p90', None))})
+    for stand_in, (code, team) in stand_ins.items():
+        # The game still lists the replaced driver; he scores the non-start penalties.
+        points = non_start_points()
+        priced_drivers.append({'code': code, 'team': team, 'price': float(driver_prices[code]['price']),
+                               'points': points, 'floor': points, 'ceiling': points,
+                               'replaced_by': stand_in})
 
     priced_teams = []
     for row in constructors.itertuples():
@@ -218,5 +252,7 @@ def team_distribution(
     if totals.empty:
         return None
     totals += float(team.get('transfer_penalty', 0))
+    # A replaced driver is not in the sims; he scores his fixed non-start points.
+    totals += sum(weights[a['code']] * float(a['points']) for a in team['drivers'] if a.get('replaced_by'))
     return {'p10': float(totals.quantile(0.10)), 'p50': float(totals.quantile(0.50)),
             'p90': float(totals.quantile(0.90)), 'sims': int(len(totals))}

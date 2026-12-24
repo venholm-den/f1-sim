@@ -61,7 +61,7 @@ Every guide and study in this folder, grouped by topic. Start with **Using the a
 ## Fantasy research
 
 - Prices and data: [Fantasy prices](fantasy-prices.md), [weekly data archive](fantasy-data-archive.md), [2026 audit](audit-fantasy-2026.md)
-- Pre-lock forecasts: [pre-lock backtest](prelock-fantasy-backtest.md), [pre-lock archive](prelock-archive.md), [pre-lock conversion](prelock-conversion.md), [combined pre-lock](combined-prelock.md), [phase two pre-lock](phase-two-prelock.md), [adaptive models](adaptive-models.md)
+- Pre-lock forecasts: [practice grid blend (2027 candidate)](prelock-accuracy.md), [pre-lock backtest](prelock-fantasy-backtest.md), [pre-lock archive](prelock-archive.md), [pre-lock conversion](prelock-conversion.md), [combined pre-lock](combined-prelock.md), [phase two pre-lock](phase-two-prelock.md), [adaptive models](adaptive-models.md)
 - Projections: [direct Fantasy](direct-fantasy.md), [direct shadow](direct-shadow.md), [combined Fantasy](combined-fantasy.md), [hybrid Fantasy](hybrid-fantasy.md), [unified hybrid](unified-hybrid.md), [non-classification experiment](fantasy-nc-experiment.md)
 - Transfers: [rolling planner](fantasy-rolling.md), [horizon planner](fantasy-horizon.md), [matched transfers](matched-transfers.md), [transfer thresholds](transfer-thresholds.md), [transfer challenge](transfer-challenge.md), [optimiser stability](fantasy-stability.md), [season policy](fantasy-season-policy.md)
 - Chips: [six-chip strategy](fantasy-chip-strategy.md), [six-chip replay](six-chip-replay.md), [dynamic chips](dynamic-chips.md), [chip guard](chip-guard.md), [Final Fix thresholds](fix-challenge.md)

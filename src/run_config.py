@@ -82,6 +82,7 @@ class ModelSettings:
     shared_noise_model: str = 'off'
     grid_sampling_model: str = 'off'
     grid_penalty_model: str = 'off'
+    prelock_grid_model: str = 'off'
     sprint_model: str = 'off'
     track_profile_model: str = 'active'
     q_race_time_model: str = 'legacy'
@@ -116,6 +117,7 @@ class ModelSettings:
         for key, allowed in [('shared_noise_model', 'team_noise_v1'),
                              ('grid_sampling_model', 'estimated_grid_v1'),
                              ('grid_penalty_model', 'announced_v1'),
+                             ('prelock_grid_model', 'practice_blend_v1'),
                              ('sprint_model', 'sprint_v1')]:
             if getattr(self, key) not in {'off', allowed}:
                 raise ValueError(f'Unknown {key}; choose off or {allowed}.')
@@ -365,6 +367,7 @@ def load_app_config(
             shared_noise_model=str(model.get('shared_noise_model', 'off')),
             grid_sampling_model=str(model.get('grid_sampling_model', 'off')),
             grid_penalty_model=str(model.get('grid_penalty_model', 'off')),
+            prelock_grid_model=str(model.get('prelock_grid_model', 'off')),
             sprint_model=str(model.get('sprint_model', 'off')),
             track_profile_model=str(model.get('track_profile_model', 'active')),
             q_race_time_model=str(model.get('q_race_time_model', 'legacy')),
@@ -429,6 +432,7 @@ def config_to_dict(config: AppConfig) -> dict[str, Any]:
             "shared_noise_model": config.model.shared_noise_model,
             "grid_sampling_model": config.model.grid_sampling_model,
             "grid_penalty_model": config.model.grid_penalty_model,
+            "prelock_grid_model": config.model.prelock_grid_model,
             "sprint_model": config.model.sprint_model,
             "track_profile_model": config.model.track_profile_model,
             "q_race_time_model": config.model.q_race_time_model,

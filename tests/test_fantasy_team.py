@@ -184,3 +184,31 @@ def test_desktop_picks_a_team_from_the_run_and_latest_official_prices(tmp_path, 
     assert planned['current']['transfers_in'] == [] and planned['current']['budget_left'] == 5
     assert len(planned['teams'][0]['transfers_in']) >= 1
     assert planned['budget'] == pytest.approx(sum([11, 12, 13, 14, 15, 20, 20]) + 5)
+
+
+def test_a_late_substitute_prices_the_replaced_driver_at_non_start_points():
+    # Mexico 2026: Hirakawa raced for Ocon before the game listed him.
+    market = [{'asset_type': 'driver', 'code': 'OCO', 'team': 'Haas F1 Team', 'price': '10.1', 'is_active': 'True'},
+              {'asset_type': 'driver', 'code': 'BEA', 'team': 'Haas F1 Team', 'price': '8.0', 'is_active': 'True'},
+              {'asset_type': 'constructor', 'code': 'HAA', 'name': 'Haas', 'price': '12.0'}]
+    drivers = pd.DataFrame({'Driver': ['HIR', 'BEA'], 'Team': ['Haas F1 Team', 'Haas F1 Team'],
+                            'avg_fantasy_points': [4.0, 6.0]})
+    teams = pd.DataFrame({'Team': ['Haas F1 Team'], 'avg_constructor_points': [10.0]})
+
+    priced_drivers, _, missing = market_assets(market, drivers, teams)
+
+    assert missing == []
+    by_code = {d['code']: d for d in priced_drivers}
+    assert set(by_code) == {'BEA', 'OCO'}
+    assert by_code['OCO']['points'] == -25.0 and by_code['OCO']['replaced_by'] == 'HIR'
+
+
+def test_an_unmatched_missing_driver_still_blocks_the_market():
+    market = [{'asset_type': 'driver', 'code': 'OCO', 'team': 'Haas F1 Team', 'price': '10.1'},
+              {'asset_type': 'driver', 'code': 'GAS', 'team': 'Alpine', 'price': '8.0'}]
+    drivers = pd.DataFrame({'Driver': ['HIR', 'NEW'], 'Team': ['Haas F1 Team', 'Haas F1 Team'],
+                            'avg_fantasy_points': [4.0, 6.0]})
+
+    priced_drivers, _, missing = market_assets(market, drivers, pd.DataFrame(columns=['Team', 'avg_constructor_points']))
+
+    assert priced_drivers == [] and sorted(missing) == ['HIR', 'NEW']

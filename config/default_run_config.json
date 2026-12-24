@@ -33,6 +33,7 @@
     "historical_model_dir": "data/models",
     "historical_finish_weight": 0.15,
     "historical_dnf_weight": 0.3,
-    "retirement_model": "season_grid_dnf_v1"
+    "retirement_model": "season_grid_dnf_v1",
+    "prelock_grid_model": "practice_blend_v1"
   }
 }
