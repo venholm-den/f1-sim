@@ -13,7 +13,7 @@ forecasts have not been substituted for model outputs.
 Rebuilt on 5 October 2026 against the five images under
 `docs/mockups/portable-app/images`. The app now opens on the Weekend overview (see below).
 Freezing a forecast is in the Lab and scoring it is on Accuracy. The Simulation
-Centre remains available from the Workshop menu for Discord and Simulink tools.
+Centre remains available from the Menu for Discord and Simulink tools.
 
 ## Implemented and connected
 
@@ -46,7 +46,9 @@ from downloaded telemetry, or from the bundled f1-circuits outline (MIT) when th
 circuit has never been downloaded. Radar cells mark where places changed hands in
 archived races at that circuit from 2022 onward: car positions are projected onto
 the outline and order swaps are counted on a 1 s grid, leaving out pit laps,
-non-green track status, gaps over 3 s and lapping. That is a timing-sample proxy,
+non-green track status, gaps over 3 s and lapping. Each race counts equally, and
+with three or more races one with over three times the median count is left out as
+unreliable timing. The outline shows first while past races are read. That is a timing-sample proxy,
 not an official overtake count. With no archived race (or a bundled outline) the
 cells fall back to the ends of the three longest straights. Results are cached in
 outputs/radar_cache. The podium tower, Fantasy dock (T1/T2/T3 moves; Review & save
@@ -64,16 +66,16 @@ answer row (most likely winner, likely podium, widest range in the top 8,
 favourite's retirement risk); run details, the finish heatmap, strategy, Fantasy
 projections and insights sit under "Show the maths".
 
-Navigation (October 2026, broadcast phases 2 and 6): a top bar with eight destinations
-(Weekend, Predict, Fantasy, Replay, Championship, Drivers, Lab, Accuracy) and a Workshop menu for
-Data Sources, Historical Data, Model Training and Settings. Each destination shows
-its views as tabs underneath. Keys 1–8 switch destination. Clicking a driver row in
+Navigation (December 2026): a top bar with five destinations (Weekend, Results,
+Fantasy, Replay, Season) and a Menu that groups every other page under Run, Weekend
+detail, Model, and Data and settings. There are no section tabs. Season joins the
+former Championship and Drivers pages under one season selector. Keys 1–5 switch destination. Clicking a driver row in
 any table or chart highlights that driver across the open view; Shift-click adds a
 second driver, and Esc or the focus chip clears it. Replay keeps its own selection.
 
 | Mockup area | Working functionality |
 | --- | --- |
-| Shell | Broadcast top bar with destinations, section tabs and a Workshop menu, event/session/model/weather context cards, responsive panels and original vector icons. |
+| Shell | Top bar with five destinations and a grouped Menu, event/session/model/weather context cards, responsive panels and original vector icons. |
 | Race Setup | Season/event/session, simulation count, seed, baseline races, strategy history, overtaking difficulty, existing calibration/weather controls, live logs and measured runtime for new runs. Each manual run writes to a fresh folder. |
 | Model candidates | Off by default and never saved between sessions. Switching on lets one Race Setup run use unpromoted engines and models (car agents, pair overtaking, safety cars, survival retirements, race-window weather, shared team noise, grid sampling, announced penalties, sprint, calibrated track profile). Choices are allowlisted in `src/app_services/model_candidates.py` and validated by the same `run_config` rules as the CLI; impossible combinations are disabled in the form. Candidate runs stay local, are labelled `· candidate` in run history and show badges on Results. With *Also run the established model* ticked (the default), Race Setup first runs the established model on the same seed, then the candidate, and opens Compare with the established run as A and the candidate as B. |
 | Output switches | Snapshot, report images and raw-result choices are passed to the pipeline. Manual simulations never automatically send Discord messages. |

@@ -95,6 +95,23 @@ def _hint_circuit(hint) -> str | None:
                  {_clean(identifier), _clean(circuit['circuit_name']), *[_clean(a) for a in circuit['aliases']]}), None)
 
 
+def layout_for(circuit_id: str, year: int) -> str:
+    """Layout ID for a circuit in a season; circuits that were rebuilt have one per era."""
+    changed = {'marina_bay': 2023, 'yas_marina': 2021, 'catalunya': 2023, 'albert_park': 2022}
+    if circuit_id not in changed:
+        return f'{circuit_id}_gp'
+    since = changed[circuit_id]
+    return f"{circuit_id}_{'since' if int(year) >= since else 'pre'}_{since}"
+
+
+def canonical_venue(venue: dict, year: int) -> dict:
+    """Give a saved venue its era layout ID when it was archived with the older generic one."""
+    circuit = (venue or {}).get('circuit_id')
+    if circuit and venue.get('layout_id') == f'{circuit}_gp':
+        return {**venue, 'layout_id': layout_for(circuit, year)}
+    return venue or {}
+
+
 def resolve_venue(year: int, event: str, *, location=None, circuit_hint=None) -> dict:
     event_key = _clean(event)
     expected = legacy_circuit(event)
@@ -127,20 +144,8 @@ def resolve_venue(year: int, event: str, *, location=None, circuit_hint=None) ->
                 'feed_circuit_hint': circuit_hint,
                 'notes': 'Circuit unresolved or conflicting; event-name circuit priors and weather coordinates withheld.'}
     circuit = CIRCUITS[identifier]
-    layout = identifier + '_gp'
-    laps = circuit['race_laps']
-    if identifier == 'marina_bay' and int(year) < 2023:
-        layout, laps = 'marina_bay_pre_2023', 61
-    elif identifier == 'marina_bay':
-        layout = 'marina_bay_since_2023'
-    elif identifier == 'yas_marina' and int(year) < 2021:
-        layout, laps = 'yas_marina_pre_2021', 55
-    elif identifier == 'yas_marina':
-        layout = 'yas_marina_since_2021'
-    elif identifier == 'catalunya':
-        layout = 'catalunya_since_2023' if int(year) >= 2023 else 'catalunya_pre_2023'
-    elif identifier == 'albert_park':
-        layout = 'albert_park_since_2022' if int(year) >= 2022 else 'albert_park_pre_2022'
+    layout = layout_for(identifier, year)
+    laps = {'marina_bay_pre_2023': 61, 'yas_marina_pre_2021': 55}.get(layout, circuit['race_laps'])
     distance = {}
     laps_source = 'published_2026' if int(year) == 2026 and identifier in {'sepang', 'madring'} else 'conventional_circuit_assumption'
     if int(year) == 2027 and identifier in _2027_LAP_METRES:

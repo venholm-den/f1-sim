@@ -37,13 +37,6 @@ html[data-theme="dark"] select{color-scheme:dark}
 .workshop-menu{border:2px solid var(--frame);border-top:4px solid var(--red);box-shadow:0 12px 30px #0004;color:var(--text)}
 .workshop-item:hover{background:var(--hover)}
 .workspace-status{color:var(--bar-muted)}
-.sub-nav{background:var(--panel);border-bottom:2px solid var(--frame)}
-.sub-nav .nav-item{color:var(--muted);font:700 13px var(--f-ui)}
-.sub-nav .nav-item:hover{background:var(--hover);color:var(--text)}
-.sub-nav .nav-item.active{color:var(--text);border-bottom:4px solid var(--red)}
-.sub-nav .nav-item.active [data-icon]{color:var(--text)}
-.nav-item:hover{background:var(--hover)}
-.nav-item.active{color:var(--text);background:var(--red-tint)}
 .workflow{background:var(--bg);border-bottom:1px solid var(--line)}
 .context-card strong{color:var(--muted)}
 .page-heading h1,#viewTitle{font:900 26px var(--f-display);letter-spacing:.01em;text-transform:uppercase}
@@ -112,7 +105,7 @@ table{font-family:var(--f-ui)}
 .rr-warn{padding:7px 9px;border-top:1px solid var(--line-subtle);font-size:12px}
 .rr-warn p{margin-top:2px}
 .rr-level{font:800 10px/1 var(--f-ui);padding:2px 4px;letter-spacing:.04em}
-.rr-level.red{background:#d7263d;color:#fff}.rr-level.amber{background:#f07d1a;color:#141414}
+.rr-level.red{background:#d7263d;color:#fff!important}.rr-level.amber{background:#f07d1a;color:#141414!important}
 .rr-row{display:flex;justify-content:space-between;padding:5px 10px;border-top:1px solid var(--line-subtle);font-size:12px}
 .rr-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
 .rr-grid strong{display:block;font:900 20px/1 var(--f-display);color:var(--bar-text)}
@@ -182,3 +175,18 @@ html[data-theme="dark"] .rt-centre{stroke:#141414}
 details.maths>summary::before,.hub-strip .kicker{color:var(--on-signal)}
 @media (max-width:1440px){.dest-item{padding:0 8px;letter-spacing:.04em;font-size:12px}.app-bar .brand b{font-size:17px}}
 @media (max-width:1240px){.dest-item kbd{display:none}.dest-item{padding:0 6px}}
+
+/* ---------- Menu: every page that is not one of the five tabs ---------- */
+.workshop-menu{grid-template-columns:repeat(4,minmax(150px,auto));gap:4px 16px;padding:14px;max-width:calc(100vw - 32px);max-height:calc(100vh - 80px);overflow:auto}
+.menu-group{display:grid;align-content:start;gap:2px}
+.menu-group small{padding:0 10px 6px;font:700 11px var(--f-mono);color:var(--muted);text-transform:uppercase}
+.workshop-item.active{background:var(--red);color:var(--on-signal);font-weight:700}
+@media (max-width:900px){.workshop-menu{grid-template-columns:repeat(2,minmax(140px,1fr))}}
+@media (max-width:480px){.workshop-menu{grid-template-columns:1fr}}
+
+/* Before the circuit is placed, keep the two panels apart. */
+.radar-stage.no-track #radarTower{left:8px!important;top:8px!important}
+.radar-stage.no-track #radarDock{left:auto!important;right:8px!important;top:8px!important}
+
+#view-championship .two-column{margin-bottom:20px}
+#view-championship .hub-strip{margin-top:28px}

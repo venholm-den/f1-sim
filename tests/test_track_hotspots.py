@@ -100,3 +100,21 @@ def test_circuit_hotspots_without_archive_uses_geometry(tmp_path):
     result = th.circuit_hotspots(tmp_path, 2027, 'Test Grand Prix', _oval(400))
     assert result['source'] == 'geometry' and result['hotspots']
     assert th.circuit_hotspots(tmp_path, 2027, 'Test Grand Prix', [])['hotspots'] == []
+
+
+def test_races_count_equally_and_implausible_ones_are_left_out():
+    races = [{'year': y} for y in (2025, 2024, 2023, 2022)]
+    found = [[{'fraction': .1, 'lap': 2}] * 60, [{'fraction': .5, 'lap': 2}] * 50,
+             [{'fraction': .5, 'lap': 1}] * 80, [{'fraction': .9, 'lap': 2}] * 2535]
+    pooled = th._combine_races(races, found)
+    assert [r['excluded'] for r in races] == [False, False, False, True]
+    spots = th.hotspots_from_passes(pooled)
+    assert [round(s['fraction'], 1) for s in spots] == [.5, .1]
+    assert spots[0]['share'] == pytest_approx(2 / 3, .01)
+    assert spots[0]['lapOneShare'] == pytest_approx(.5, .01)
+
+
+def test_two_races_are_never_treated_as_outliers():
+    races = [{'year': 2025}, {'year': 2024}]
+    th._combine_races(races, [[{'fraction': .1}] * 10, [{'fraction': .1}] * 400])
+    assert not any(r['excluded'] for r in races)

@@ -60,8 +60,12 @@ def _archive_signature(root, event):
     return hashlib.sha256((track_hotspots.VERSION + event + '|'.join(parts)).encode()).hexdigest()[:16]
 
 
-def cached_hotspots(root, year, event, points, venue=None, outline_source='archive'):
-    """Hotspots for this circuit, recomputed only when the archive changes."""
+def cached_hotspots(root, year, event, points, venue=None, outline_source='archive', quick=False):
+    """Hotspots for this circuit, recomputed only when the archive changes.
+
+    Reading several races takes many seconds, so ``quick`` returns the cache or
+    a ``pending`` result with no cells, and the caller asks again for the rest.
+    """
     cache = Path(root) / 'outputs' / 'radar_cache'
     key = f"{int(year)}_{''.join(ch if ch.isalnum() else '_' for ch in event)}"
     signature = _archive_signature(root, event) + outline_source
@@ -72,12 +76,16 @@ def cached_hotspots(root, year, event, points, venue=None, outline_source='archi
             return saved['result']
     except (OSError, ValueError, KeyError):
         pass
-    result = track_hotspots.circuit_hotspots(root, year, event, points, venue)
-    if outline_source != 'archive' and result.get('source') == 'archive':
+    if outline_source != 'archive':
         # Pass locations are fractions of the archived lap; they only line up
         # with an archive outline, so a bundled outline uses straights instead.
-        result = {**result, 'source': 'geometry', 'hotspots': track_hotspots.geometry_hotspots(points),
-                  'message': 'Bundled outline in use, so cells sit at the ends of the longest straights.'}
+        return {'version': track_hotspots.VERSION, 'source': 'geometry', 'races': [], 'passes': 0,
+                'hotspots': track_hotspots.geometry_hotspots(points),
+                'message': 'Bundled outline in use, so cells sit at the ends of the longest straights.'}
+    if quick:
+        return {'source': 'pending', 'pending': True, 'races': [], 'passes': 0, 'hotspots': [],
+                'message': 'Reading archived races to find where places change hands…'}
+    result = track_hotspots.circuit_hotspots(root, year, event, points, venue)
     try:
         cache.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({'signature': signature, 'result': result}), encoding='utf-8')
@@ -128,7 +136,7 @@ def _profile_row(circuit_id, path=OUTLINE_DIR.parent / 'track_profiles.csv'):
     return out
 
 
-def weekend_radar(root, year, event, layout, profile):
+def weekend_radar(root, year, event, layout, profile, quick=False):
     """One payload for the overview: outline, hotspots, movement and profile."""
     points = layout.get('points') or []
     source = 'archive'
@@ -139,7 +147,7 @@ def weekend_radar(root, year, event, layout, profile):
         note = ('Outline from the open f1-circuits dataset (MIT, github.com/bacinger/f1-circuits); '
                 'download this circuit with telemetry for the measured outline.') if points else note
     venue = {'circuit_id': profile.get('circuit_id'), 'layout_id': profile.get('layout_id')}
-    hotspots = cached_hotspots(root, year, event, points, venue, source) if points else {'hotspots': [], 'source': 'none'}
+    hotspots = cached_hotspots(root, year, event, points, venue, source, quick) if points else {'hotspots': [], 'source': 'none'}
 
     def number(value):
         value = pd.to_numeric(value, errors='coerce')

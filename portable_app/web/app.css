@@ -4,8 +4,6 @@
 html, body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--f-ui);letter-spacing:0}
 button, input, select{font:inherit}
 .app-shell{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100vh}
-.nav-item{cursor:pointer}
-.nav-item:hover, .nav-item.active{color:var(--text)}
 .status-dot{border-radius:999px;background:var(--green)}
 .status-dot.running{background:var(--amber)}
 #fantasyStability.needs-review{color:var(--amber);border-left:3px solid currentColor;padding-left:10px}
@@ -59,10 +57,6 @@ button.ghost,a.ghost{background:var(--bg);border-color:var(--line)}
 a.button{display:inline-flex;align-items:center;justify-content:center;gap:9px;text-decoration:none}
 svg.icon{width:22px;height:22px;flex:none;vertical-align:middle;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
 [data-icon]{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
-.nav-item{display:flex;align-items:center;border-left:2px solid transparent;text-decoration:none}
-.nav-item.active{border-color:transparent;border-left-color:var(--red)}
-.nav-item.active [data-icon]{color:var(--red)}
-.nav-item:hover{border-color:transparent}
 .status-dot{width:6px;height:6px;margin-left:auto}
 .main{gap:0}
 .topbar{gap:20px;align-items:center;margin-bottom:20px;flex-shrink:0}
@@ -269,7 +263,6 @@ details>div{margin-top:12px}
 .results-layout .probability-chart{gap:9px}
 }
 @media (max-width:1180px){
-.nav-item{padding-left:10px}
 .context-strip{grid-template-columns:1fr 1fr}
 .context-card small{margin-bottom:4px}
 .topbar{align-items:center}
@@ -361,11 +354,6 @@ details>div{margin-top:12px}
 .archive-session-options{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 body{background:var(--bg);font:15px/1.45 var(--f-ui)}
-.nav-item{border:0;background:transparent;border-radius:var(--radius);min-height:34px;font-size:13px;font-weight:400;padding:6px 10px;color:var(--text-2);gap:10px;box-shadow:none;text-align:left}
-.nav-item svg{height:16px;width:16px;color:inherit}
-.nav-item:hover{background:#ffffff0b;border:0}
-.nav-item.active{color:var(--accent-text);background:#ff1e3c15;border:0;box-shadow:none}
-.nav-item.active:before{display:none}
 .main{padding:0 28px 28px;background:var(--bg);overflow:auto;min-width:0}
 .main>*{flex-shrink:0}
 .workflow{height:56px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line-subtle);margin:0 -28px 26px;padding:0 28px;position:sticky;top:0;z-index:5;background:var(--bg)}
@@ -824,13 +812,6 @@ td,th{font-variant-numeric:tabular-nums}
 .workshop-item svg{width:16px;height:16px}
 .workspace-status{display:flex;align-items:center;gap:8px;color:var(--subtle);font-size:11px;white-space:nowrap}
 .workspace-status .status-dot{margin:0}
-.sub-nav{display:flex;align-items:stretch;gap:2px;height:44px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--line-subtle);overflow-x:auto;scrollbar-width:none}
-.sub-nav .nav-group{display:flex;flex-direction:row;gap:2px}
-.sub-nav .nav-item{display:flex;align-items:center;gap:8px;height:100%;min-height:0;padding:0 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;color:var(--muted);font:600 13px var(--f-ui);white-space:nowrap}
-.sub-nav .nav-item svg{width:15px;height:15px}
-.sub-nav .nav-item:hover{color:var(--text);background:#ffffff06}
-.sub-nav .nav-item.active{color:#fff;background:transparent;border-bottom-color:var(--red)}
-.sub-nav .nav-item.active [data-icon]{color:var(--red)}
 /* Driver focus: the chosen driver's rows stay bright, the rest of the field dims. */
 .has-driver-focus .view.active :is(tbody tr,.probability-row,.range-row,.bar-row){transition:opacity .15s}
 .has-driver-focus .view.active :is(tbody tr,.probability-row,.range-row,.bar-row):not(.is-driver-focus){opacity:.35}
@@ -848,7 +829,6 @@ tr.is-driver-focus td{background:#ff1e3c14;color:var(--text)}
 /* On a phone the destinations sit in two rows of four instead of scrolling, so none is ever cut off. */
 .dest-nav{order:3;flex-basis:calc(100% + 28px);display:grid;grid-template-columns:repeat(4,1fr);overflow:visible;margin:0 -14px;padding:0 6px}
 .dest-item{justify-content:center;height:36px;font-size:14px;padding:0 4px}
-.sub-nav{height:40px;padding:0 8px}
 .focus-chip{padding:3px 8px}
 }
 @media (max-width:359px){.dest-item{font-size:12px;letter-spacing:.03em}}

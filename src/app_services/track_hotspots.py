@@ -24,8 +24,9 @@ import pandas as pd
 
 from src.app_services import historical_library as library
 from src.app_services.archive_telemetry import _position_samples, _seconds
+from src.venues import canonical_venue
 
-VERSION = 'track_hotspots_v1'
+VERSION = 'track_hotspots_v2'
 GRID_STEP_SECONDS = 1.0
 MAX_SAMPLE_GAP_SECONDS = 3.0
 SAME_LAP_GAP = 0.05  # laps; larger gaps are lapping, not racing
@@ -35,6 +36,7 @@ SMOOTH_SIGMA_BINS = 3.0
 PEAK_SEPARATION = 0.08  # fraction of a lap between two reported hotspots
 PEAK_HALF_WIDTH = 0.04
 TOP = 3
+OUTLIER_RATIO = 3.0  # a race with this many times the circuit's median passes has unreliable timing
 
 
 def _outline_xy(points):
@@ -163,18 +165,22 @@ def race_passes(points, laps, positions, track_status=None):
 
 
 def hotspots_from_passes(passes, top=TOP):
-    """Smooth pass locations around the lap and report the strongest cells."""
+    """Smooth pass locations around the lap and report the strongest cells.
+
+    A pass may carry a ``weight``; shares use it, so each race can count equally.
+    """
     if not passes:
         return []
+    weights = np.array([p.get('weight', 1.0) for p in passes], dtype=float)
     fractions = np.array([p['fraction'] for p in passes]) % 1.0
-    counts = np.bincount((fractions * BINS).astype(int) % BINS, minlength=BINS).astype(float)
+    counts = np.bincount((fractions * BINS).astype(int) % BINS, weights=weights, minlength=BINS)
     offsets = np.arange(-int(4 * SMOOTH_SIGMA_BINS), int(4 * SMOOTH_SIGMA_BINS) + 1)
     kernel = np.exp(-.5 * (offsets / SMOOTH_SIGMA_BINS) ** 2)
     kernel /= kernel.sum()
     smooth = np.zeros(BINS)
     for offset, weight in zip(offsets, kernel):
         smooth += weight * np.roll(counts, offset)
-    total = len(fractions)
+    total = weights.sum()
     laps = np.array([p.get('lap', 0) for p in passes])
     found, order = [], np.argsort(-smooth)
     for index in order:
@@ -184,8 +190,8 @@ def hotspots_from_passes(passes, top=TOP):
         near = np.minimum(np.abs(fractions - centre), 1 - np.abs(fractions - centre)) <= PEAK_HALF_WIDTH
         if not near.any():
             break
-        found.append({'fraction': round(float(centre), 4), 'share': round(float(near.sum() / total), 3),
-                      'passes': int(near.sum()), 'lapOneShare': round(float((laps[near] == 1).mean()), 3)})
+        found.append({'fraction': round(float(centre), 4), 'share': round(float(weights[near].sum() / total), 3),
+                      'passes': int(near.sum()), 'lapOneShare': round(float(weights[near][laps[near] == 1].sum() / weights[near].sum()), 3)})
         if len(found) == top:
             break
     return found
@@ -226,6 +232,22 @@ def geometry_hotspots(points, top=TOP):
     return found
 
 
+def _combine_races(races, found_by_race):
+    """Pool passes with equal weight per race, leaving out races with implausible counts.
+
+    Marks each entry of ``races`` with ``excluded``. The outlier check needs at
+    least three races with passes; with fewer there is no typical count to compare.
+    """
+    counts = [len(found) for found in found_by_race if found]
+    limit = OUTLIER_RATIO * float(np.median(counts)) if len(counts) >= 3 else math.inf
+    pooled = []
+    for race, found in zip(races, found_by_race):
+        race['excluded'] = len(found) > limit
+        if not race['excluded']:
+            pooled.extend({**item, 'weight': 1.0 / len(found)} for item in found)
+    return pooled
+
+
 def circuit_hotspots(root, year, event, points, venue=None, seasons=4):
     """Hotspots for a circuit from archived races, or the geometry fallback."""
     base = {'version': VERSION, 'source': 'geometry', 'races': [], 'passes': 0, 'hotspots': [],
@@ -233,14 +255,14 @@ def circuit_hotspots(root, year, event, points, venue=None, seasons=4):
     if not points:
         return {**base, 'message': 'No circuit outline is available, so no hotspots can be placed.'}
     archive = library.library_root(root)
-    passes, races, errors = [], [], []
+    found_by_race, races, errors = [], [], []
     for pointer in sorted(archive.glob('[0-9][0-9][0-9][0-9]/detailed/*/session.json'), reverse=True):
         saved = library.read_json(pointer)
         source_year = saved.get('year')
         if (saved.get('status') != 'complete' or saved.get('session') != 'R' or not isinstance(source_year, int)
                 or source_year > int(year) or source_year < int(year) - seasons):
             continue
-        saved_venue = saved.get('venue', {})
+        saved_venue = canonical_venue(saved.get('venue', {}), source_year)
         same = saved.get('event') == event
         if venue and venue.get('circuit_id') and saved_venue.get('circuit_id'):
             same = all(venue.get(key) == saved_venue.get(key) for key in ('circuit_id', 'layout_id') if venue.get(key))
@@ -264,13 +286,17 @@ def circuit_hotspots(root, year, event, points, venue=None, seasons=4):
             errors.append(str(exc))
             continue
         races.append({'year': source_year, 'event': saved.get('event'), 'passes': len(found)})
-        passes.extend(found)
+        found_by_race.append(found)
+    passes = _combine_races(races, found_by_race)
     if passes:
+        used = [race for race in races if not race['excluded']]
+        left_out = len(races) - len(used)
         return {**base, 'source': 'archive', 'races': races, 'passes': len(passes),
                 'hotspots': hotspots_from_passes(passes),
                 'lapOneShare': round(sum(p['lap'] == 1 for p in passes) / len(passes), 3),
-                'message': f"{len(passes)} on-track passes in {len(races)} archived race{'s' if len(races) != 1 else ''} at this circuit, "
-                           'green-flag, pit laps excluded. A timing-sample proxy, not an official overtake count.'}
+                'message': f"{len(passes)} on-track passes in {len(used)} archived race{'s' if len(used) != 1 else ''} at this circuit, "
+                           + (f"{left_out} more left out for unreliable timing, " if left_out else '')
+                           + 'each race weighted equally, green-flag, pit laps excluded. A timing-sample proxy, not an official overtake count.'}
     fallback = {**base, 'hotspots': geometry_hotspots(points)}
     if errors:
         fallback['message'] += f' Archive error: {errors[0]}'

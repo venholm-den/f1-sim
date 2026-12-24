@@ -19,7 +19,7 @@ The retirement estimate pools driver and team observations with the recent field
 
 ## Workbench
 
-Open Lab → Research → Fantasy research → Explore seasons. Inspect six strategies with three price assumptions in each season and an optional common roster in 2026. Each weekend includes net points, chips, boosts and team. Scenario ranges describe the selected strategy under different assumptions. They do not estimate future confidence intervals.
+Open Menu → Research → Fantasy research → Explore seasons. Inspect six strategies with three price assumptions in each season and an optional common roster in 2026. Each weekend includes net points, chips, boosts and team. Scenario ranges describe the selected strategy under different assumptions. They do not estimate future confidence intervals.
 
 The Phase 9 recent-error replay scored 6,101 points across all three price assumptions in 2026 and 6,141 with the common roster. Only six of 23 weekends have timed forecasts. The accuracy experiment did not generate these totals. The comparison leaves the active team untouched.
 

@@ -1039,13 +1039,16 @@ class PortableWebApi:
         self._persist_preferences()
         return theme
 
-    def weekend_radar(self, year: int, event: str) -> dict[str, Any]:
-        """Circuit Radar overview: outline, pass hotspots, session movement and profile."""
+    def weekend_radar(self, year: int, event: str, quick: bool = False) -> dict[str, Any]:
+        """Circuit Radar overview: outline, pass hotspots, session movement and profile.
+
+        ``quick`` skips the slow read of past races when no cached hotspots exist.
+        """
         from src.app_services.weekend_radar import weekend_radar
         options = self.setup_options(int(year), event)
         profile = options['trackProfile']
         layout = self.setup_track(int(year), event, 'R')
-        return weekend_radar(self._jobs.root, int(year), profile['event'], layout, profile)
+        return weekend_radar(self._jobs.root, int(year), profile['event'], layout, profile, bool(quick))
 
     def outputs(self, settings_payload: dict[str, Any] | None = None) -> dict[str, Any]:
         self._sync_fia_reference()

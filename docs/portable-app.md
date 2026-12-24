@@ -83,20 +83,21 @@ The build bundles a staged copy of `portable_app\web` without the local-only McL
 
 ## What the App Provides
 
-The top bar has eight sections. The **Workshop** menu on the right holds Data sources, Historical data, Model training, Settings and a link to the Simulink and Discord tools.
+The top bar has five sections. Every other page is in the **Menu** on the right.
 
 | Section | Pages |
 | --- | --- |
-| **Weekend** | Overview, Race setup, Practice, Qualifying, Weather & risk, Track map |
-| **Predict** | Results, Model signals, Reliability, Tyre strategy |
+| **Weekend** | Circuit Radar overview |
+| **Results** | Forecast results for the saved run |
 | **Fantasy** | Starting team, best team within budget, Before team lock, [Fantasy Strategy Centre](fantasy-strategy-centre.md) |
-| **Replay** | Session replay with [Race Theatre](race-theatre.md), Race review |
-| **Championship** | Standings and title odds for the rest of the season |
-| **Drivers** | Season form and team-mate head-to-heads |
-| **Lab** | What if, Compare runs, Freeze a forecast, [Research](autonomous-research-lab.md) |
-| **Accuracy** | Frozen forecasts scored against official results |
+| **Replay** | Session replay with [Race Theatre](race-theatre.md) |
+| **Season** | Standings, title odds, driver form and team-mate head-to-heads |
+| **Menu → Run** | Race setup, Freeze a forecast, What if, Compare runs |
+| **Menu → Weekend detail** | Practice, Qualifying, Weather & risk, Track map, Race review |
+| **Menu → Model** | Model signals, Reliability, Tyre strategy, Accuracy, [Research](autonomous-research-lab.md), Model training |
+| **Menu → Data and settings** | Data sources, Historical data, Settings, Simulink & Discord tools |
 
-Number keys 1 to 8 jump between sections. Championship, Drivers and Replay read the local historical archive, so download the season in **Workshop → Historical data** first.
+Number keys 1 to 5 jump between sections. Season and Replay read the local historical archive, so download the season in **Menu → Historical data** first.
 
 ![Results](images/app/results.png)
 

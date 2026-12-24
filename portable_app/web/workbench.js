@@ -1,6 +1,5 @@
 // Presentation for the mockup-based dashboard; all data comes from the Python API.
 const pages = {
-  drivers: ['Drivers', 'Season form and team-mate head-to-heads from the local race archive.'],
   accuracy: ['Accuracy', 'How frozen forecasts scored against the official results.'],
   scenario: ['What if', 'Change one thing, run it against Race setup, and compare.'],
   research: ['Research Lab', 'Inspect paired experiments, evidence reports and prospective cohorts.'],
@@ -17,7 +16,7 @@ const pages = {
   fantasy: ['Fantasy', 'Weekly market prices, actual Fantasy scores and separate simulation projections.'],
   dashboard: ['Results', 'Post-simulation results, insights and strategy recommendations.'],
   replay: ['Session replay', 'Replay a downloaded session and compare lap telemetry.'],
-  championship: ['Championship', 'Title odds from the current standings, simulating every remaining race and sprint.'],
+  championship: ['Season', 'Title odds, standings, driver form and team-mate head-to-heads.'],
   compare: ['Compare runs', 'Compare probabilities and expected finishes on matched driver coverage.'],
   settings: ['Settings', 'Local workspace preferences, data paths and integration status.'],
   practice: ['Practice analysis', 'Clean sectors, lap summaries and long-run pace.'],
@@ -54,15 +53,15 @@ const iconPaths = {
 function icon(name) { return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[name] || iconPaths.info}"></path></svg>`; }
 function renderIcons() { document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon)); }
 function navigate(view) {
+  if (view === 'drivers') view = 'championship';  // driver form lives on the Season page
   if (!$(`view-${view}`)) return;
   state.view = view;
-  document.querySelectorAll('.nav-item').forEach(el => { el.classList.toggle('active', el.dataset.view === view); if (el.dataset.view) el.setAttribute('aria-current', el.dataset.view === view ? 'page' : 'false'); });
   document.querySelectorAll('.view').forEach(el => el.classList.toggle('active', el.id === `view-${view}`));
   $('viewTitle').textContent = pages[view]?.[0] || view;
   $('viewSubtitle').textContent = pages[view]?.[1] || '';
   document.querySelector('.main').scrollTop = 0;
   updateContext();
-  document.querySelector('.context-strip').hidden = ['historical','training','replay','championship','drivers','accuracy','nextforecast','research'].includes(view);
+  document.querySelector('.context-strip').hidden = ['historical','training','replay','championship','accuracy','nextforecast','research'].includes(view);
   // PC following only changes what Setup and Results show; Settings has the full controls.
   document.querySelector('.automation-strip').hidden = !['setup','dashboard'].includes(view);
   if (typeof pauseReplay === 'function' && view !== 'replay') pauseReplay();
@@ -70,9 +69,8 @@ function navigate(view) {
   clearTimeout(trainingState.timer);
   clearTimeout(fantasyArchive.timer);
   if(view==='fantasy'){safeAction(()=>refreshFantasyArchive());safeAction(openFantasyPicker);}
-  if(view==='championship')safeAction(()=>refreshChampionship());
+  if(view==='championship'){safeAction(()=>refreshChampionship());safeAction(refreshDrivers);}
   if(view==='hub')safeAction(refreshHub);
-  if(view==='drivers')safeAction(refreshDrivers);
   if(view==='accuracy')safeAction(refreshAccuracy);
   if(view==='scenario')renderScenarioControls();
   if(view==='research')safeAction(refreshResearch);
