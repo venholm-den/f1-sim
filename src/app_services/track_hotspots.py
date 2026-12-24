@@ -26,7 +26,7 @@ from src.app_services import historical_library as library
 from src.app_services.archive_telemetry import _position_samples, _seconds
 from src.venues import canonical_venue
 
-VERSION = 'track_hotspots_v2'
+VERSION = 'track_hotspots_v3'
 GRID_STEP_SECONDS = 1.0
 MAX_SAMPLE_GAP_SECONDS = 3.0
 SAME_LAP_GAP = 0.05  # laps; larger gaps are lapping, not racing
@@ -36,7 +36,7 @@ SMOOTH_SIGMA_BINS = 3.0
 PEAK_SEPARATION = 0.08  # fraction of a lap between two reported hotspots
 PEAK_HALF_WIDTH = 0.04
 TOP = 3
-OUTLIER_RATIO = 3.0  # a race with this many times the circuit's median passes has unreliable timing
+MAX_OUTLINE_OFFSET = 0.005  # laps; cars further off the outline mean the race uses shifted coordinates
 
 
 def _outline_xy(points):
@@ -194,7 +194,7 @@ def hotspots_from_passes(passes, top=TOP):
                       'passes': int(near.sum()), 'lapOneShare': round(float(weights[near][laps[near] == 1].sum() / weights[near].sum()), 3)})
         if len(found) == top:
             break
-    return found
+    return sorted(found, key=lambda spot: -spot['share'])
 
 
 def geometry_hotspots(points, top=TOP):
@@ -232,20 +232,27 @@ def geometry_hotspots(points, top=TOP):
     return found
 
 
-def _combine_races(races, found_by_race):
-    """Pool passes with equal weight per race, leaving out races with implausible counts.
+def outline_offset(points, positions):
+    """Median distance of the cars from the outline, as a fraction of the lap length.
 
-    Marks each entry of ``races`` with ``excluded``. The outlier check needs at
-    least three races with passes; with fewer there is no typical count to compare.
+    Some archived races use coordinates shifted from the outline's. Their cars
+    snap to the wrong part of the track, which looks like thousands of passes.
     """
-    counts = [len(found) for found in found_by_race if found]
-    limit = OUTLIER_RATIO * float(np.median(counts)) if len(counts) >= 3 else math.inf
-    pooled = []
-    for race, found in zip(races, found_by_race):
-        race['excluded'] = len(found) > limit
-        if not race['excluded']:
-            pooled.extend({**item, 'weight': 1.0 / len(found)} for item in found)
-    return pooled
+    outline = _outline_xy(points)
+    samples = [_position_samples(table) for table in positions.values()]
+    samples = [table[~(table.X.eq(0) & table.Y.eq(0))][['X', 'Y']].iloc[::20] for table in samples if not table.empty]
+    if not samples:
+        return math.inf
+    xy = np.vstack([table.to_numpy(dtype=float) for table in samples])
+    nearest = np.concatenate([np.sqrt(((chunk[:, None, :] - outline[None, :, :]) ** 2).sum(axis=2)).min(axis=1)
+                              for chunk in np.array_split(xy, len(xy) // 4096 + 1)])
+    length = np.linalg.norm(np.diff(np.vstack([outline, outline[:1]]), axis=0), axis=1).sum()
+    return float(np.median(nearest) / length)
+
+
+def _pool_races(found_by_race):
+    """Pool passes so that every race with passes carries the same total weight."""
+    return [{**item, 'weight': 1.0 / len(found)} for found in found_by_race for item in found]
 
 
 def circuit_hotspots(root, year, event, points, venue=None, seasons=4):
@@ -281,13 +288,15 @@ def circuit_hotspots(root, year, event, points, venue=None, seasons=4):
             if len(positions) < 2:
                 continue
             status = read('track_status') if 'track_status' in files else None
-            found = race_passes(points, read('laps'), positions, status)
+            misplaced = outline_offset(points, positions) > MAX_OUTLINE_OFFSET
+            found = [] if misplaced else race_passes(points, read('laps'), positions, status)
         except (ValueError, KeyError, TypeError, OSError) as exc:
             errors.append(str(exc))
             continue
-        races.append({'year': source_year, 'event': saved.get('event'), 'passes': len(found)})
+        races.append({'year': source_year, 'event': saved.get('event'), 'passes': len(found),
+                      'excluded': misplaced})
         found_by_race.append(found)
-    passes = _combine_races(races, found_by_race)
+    passes = _pool_races(found_by_race)
     if passes:
         used = [race for race in races if not race['excluded']]
         left_out = len(races) - len(used)
@@ -295,7 +304,7 @@ def circuit_hotspots(root, year, event, points, venue=None, seasons=4):
                 'hotspots': hotspots_from_passes(passes),
                 'lapOneShare': round(sum(p['lap'] == 1 for p in passes) / len(passes), 3),
                 'message': f"{len(passes)} on-track passes in {len(used)} archived race{'s' if len(used) != 1 else ''} at this circuit, "
-                           + (f"{left_out} more left out for unreliable timing, " if left_out else '')
+                           + (f"{left_out} left out for car positions that miss the circuit, " if left_out else '')
                            + 'each race weighted equally, green-flag, pit laps excluded. A timing-sample proxy, not an official overtake count.'}
     fallback = {**base, 'hotspots': geometry_hotspots(points)}
     if errors:

@@ -34,7 +34,7 @@ function renderChampionship() {
   $('championshipMaxPoints').textContent=String(data.max_points_available);
   const chart=rows=>rows.filter(r=>!r.eliminated).slice(0,8).map(r=>({label:r.name,value:titleShare(r)*100,text:formatCell('title_chance',titleShare(r))}));
   renderBarChart('championshipDriverChart',chart(active),colors.red,{max:100,unit:'%'});
-  renderBarChart('championshipTeamChart',chart(data.constructors),colors.blue,{max:100,unit:'%'});
+  renderBarChart('championshipTeamChart',chart(data.constructors),colors.red,{max:100,unit:'%'});
   const driverColumns=['Driver','Team','current_points','wins','title_chance','top3_chance','expected_points','Final points P10–P90','expected_position','Status'];
   renderTable('championshipDriverTable',{columns:driverColumns,rows:championshipRows(active,true)});
   renderTable('championshipTeamTable',{columns:['Constructor',...driverColumns.slice(2)],rows:championshipRows(data.constructors,false)});
