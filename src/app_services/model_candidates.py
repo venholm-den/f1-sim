@@ -49,6 +49,10 @@ CANDIDATES: dict[str, dict[str, Any]] = {
     'grid_penalty_model': {
         'label': 'Grid penalties', 'default': 'off',
         'options': {'off': 'Off', 'announced_v1': 'Apply announced penalties'}, 'note': ''},
+    'prelock_grid_model': {
+        'label': 'Pre-qualifying grid', 'default': 'off',
+        'options': {'off': 'Established', 'practice_blend_v1': 'Practice best laps + recent qualifying'},
+        'note': 'Practice forecasts only; aggregate engine.'},
     'sprint_model': {
         'label': 'Sprint weekend', 'default': 'off',
         'options': {'off': 'Off', 'sprint_v1': 'Sprint aware'}, 'note': ''},

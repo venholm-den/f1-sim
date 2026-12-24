@@ -82,6 +82,7 @@ class ModelSettings:
     shared_noise_model: str = 'off'
     grid_sampling_model: str = 'off'
     grid_penalty_model: str = 'off'
+    prelock_grid_model: str = 'off'
     sprint_model: str = 'off'
     track_profile_model: str = 'active'
     q_race_time_model: str = 'legacy'
@@ -116,12 +117,15 @@ class ModelSettings:
         for key, allowed in [('shared_noise_model', 'team_noise_v1'),
                              ('grid_sampling_model', 'estimated_grid_v1'),
                              ('grid_penalty_model', 'announced_v1'),
+                             ('prelock_grid_model', 'practice_blend_v1'),
                              ('sprint_model', 'sprint_v1')]:
             if getattr(self, key) not in {'off', allowed}:
                 raise ValueError(f'Unknown {key}; choose off or {allowed}.')
         if self.race_engine == 'agent_laps_v1' and (self.shared_noise_model != 'off'
                                                      or self.grid_sampling_model != 'off'):
             raise ValueError('Shared noise and grid sampling apply to the aggregate engine only.')
+        if self.prelock_grid_model != 'off' and self.race_engine != 'aggregate_legacy':
+            raise ValueError('The pre-qualifying grid candidate was tested on the established engine only.')
         if self.track_profile_model not in {'active', 'calibrated_v1'}:
             raise ValueError('Unknown track_profile_model; choose active or calibrated_v1.')
         if self.weather_model not in {'session_legacy', 'race_window_v1'}:
@@ -150,6 +154,7 @@ class AppConfig:
             or self.model.shared_noise_model != 'off'
             or self.model.grid_sampling_model != 'off'
             or self.model.grid_penalty_model != 'off'
+            or self.model.prelock_grid_model != 'off'
             or self.model.sprint_model != 'off'
             or self.model.track_profile_model != 'active')
         if next_candidate and self.outputs.post_to_discord:
@@ -365,6 +370,7 @@ def load_app_config(
             shared_noise_model=str(model.get('shared_noise_model', 'off')),
             grid_sampling_model=str(model.get('grid_sampling_model', 'off')),
             grid_penalty_model=str(model.get('grid_penalty_model', 'off')),
+            prelock_grid_model=str(model.get('prelock_grid_model', 'off')),
             sprint_model=str(model.get('sprint_model', 'off')),
             track_profile_model=str(model.get('track_profile_model', 'active')),
             q_race_time_model=str(model.get('q_race_time_model', 'legacy')),
@@ -429,6 +435,7 @@ def config_to_dict(config: AppConfig) -> dict[str, Any]:
             "shared_noise_model": config.model.shared_noise_model,
             "grid_sampling_model": config.model.grid_sampling_model,
             "grid_penalty_model": config.model.grid_penalty_model,
+            "prelock_grid_model": config.model.prelock_grid_model,
             "sprint_model": config.model.sprint_model,
             "track_profile_model": config.model.track_profile_model,
             "q_race_time_model": config.model.q_race_time_model,

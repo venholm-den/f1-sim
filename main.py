@@ -14,6 +14,7 @@ from src.collect import (
     is_pre_fp1_session,
     load_latest_predictor_session,
     load_pre_fp1_session,
+    load_recent_qualifying_sessions,
     load_recent_race_sessions,
     load_session,
 )
@@ -968,6 +969,17 @@ def main() -> None:
             metadata["session"],
         )
 
+    prelock_grid = None
+    if app_config.model.prelock_grid_model == 'practice_blend_v1':
+        from src.practice_grid_blend import apply_prelock_grid, practice_from_lap_details, prior_from_sessions
+        all_laps_path = lap_detail_files.get('all_laps')
+        all_laps = pd.read_csv(all_laps_path) if all_laps_path and Path(all_laps_path).is_file() else None
+        prior_q = prior_from_sessions(load_recent_qualifying_sessions(metadata['year'], metadata['round']))
+        model_features, prelock_grid = apply_prelock_grid(model_features, practice_from_lap_details(all_laps), prior_q)
+        Path(_output_path(output_dir, 'prelock_grid.json')).write_text(json.dumps(prelock_grid, indent=2),
+                                                                         encoding='utf-8')
+        print(f"- pre-qualifying grid: {'practice blend' if prelock_grid['applied'] else prelock_grid['reason']}")
+
     print("Adding inferred team/power-unit reliability profile...")
 
     try:
@@ -1107,6 +1119,9 @@ def main() -> None:
         retirement_options['team_noise_seconds'] = 3.0
     if app_config.model.grid_sampling_model == 'estimated_grid_v1':
         retirement_options['sample_estimated_grid'] = True
+    if prelock_grid and prelock_grid['applied']:
+        retirement_options['grid_loss_multiplier'] = prelock_grid['grid_loss_multiplier']
+        retirement_options['sample_estimated_grid'] = prelock_grid['sample_estimated_grid']
     from src.model_config import Q_RACE_TIME_MODEL
     if 'race_time_model' in model_features and model_features.race_time_model.eq(Q_RACE_TIME_MODEL).all():
         retirement_options['parameter_overrides'] = {'tyre_deg_multiplier': 0.0, 'long_run_penalty_multiplier': 0.0}
