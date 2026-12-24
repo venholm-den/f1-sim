@@ -2,27 +2,28 @@
 
 ## 2027 baseline lock, 24 December 2026
 
-Kyle approved locking the 2027 model on the current defaults. The sealed
-runtime `C:\code_project\f1-sim-runtimes\20261224-2027-baseline-r1` was built
-from commit `4c01f0f`, the head of PR 116, whose parent is `main` at `d5ccf38`.
-If PR 116 merges unchanged, the merged tree matches the snapshot. If it changes
-first, seal a new version. The snapshot includes the pre-lock poller alerts, so
-the Fantasy pre-lock task installer accepts it.
+Kyle approved locking the 2027 model on the current defaults. The live sealed
+runtime is `C:\code_project\f1-sim-runtimes\20261224-2027-baseline-r2`, built
+from `main` at `d0f22a4` after PR 118. Its defaults are ten baseline races, the
+`season_grid_dnf_v1` retirement model, the fitted Driver of the Day weights,
+the Q profile below and, from PR 118, the `practice_blend_v1` pre-lock grid.
+Its trial suite `20261224T041120454326Z_8092da51` starts with no captures and
+excludes 137 inspected races. The offline grid-influence benchmark rerun on the
+same day kept `active_times_125` for every stage, and its source pins still
+match. This is a baseline and not a promotion. A better model can replace it
+before the 20 February freeze as a new sealed version.
 
-The model is today's defaults: ten baseline races, the `season_grid_dnf_v1`
-retirement model, the fitted Driver of the Day weights and the Q profile below.
-Its successor trial suite `20261224T031755636303Z_9475aae2` starts with no
-captures and excludes 137 inspected races. A rerun of the offline grid-influence
-benchmark kept `active_times_125` for every stage. This is a baseline and not a
-promotion. A better model from the accuracy work can replace it before the
-20 February freeze as a new sealed version.
+The first lock, `20261224-2027-baseline-r1` from `4c01f0f`, is kept sealed for
+rollback. It predates the practice grid.
 
-No scheduled task was changed. Switching on is a separate step: merge PR 116,
-point the hourly task's working directory at the new runtime and enable it, then
-install the pre-lock poller with `scripts\install_fantasy_prelock_task.ps1`.
-Task exports, test logs, verification and the read-only checks are under
-`outputs/model_rollout/20261224-2027-baseline`. The read-only check found F1
-sign-in without saved credentials, so renew sign-in before round 1.
+`F1 Sim - Fantasy Pre-lock` runs every two minutes from r2. `F1 Sim - Session
+Forecast` points at r2 but stays disabled until Kyle chooses a start date. If it
+were enabled now, the next hourly run would freeze the Bahrain PRE forecast
+months early and post it, and a stage is only forecast once. Task exports, test
+logs, verification and the read-only checks are under
+`outputs/model_rollout/20261224-2027-baseline` and `-baseline-r2`. The
+read-only check found F1 sign-in without saved credentials, so renew sign-in
+before round 1.
 
 ## Earlier deployments
 
