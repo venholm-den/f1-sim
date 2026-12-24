@@ -976,7 +976,8 @@ def main() -> None:
         all_laps_path = lap_detail_files.get('all_laps')
         all_laps = pd.read_csv(all_laps_path) if all_laps_path and Path(all_laps_path).is_file() else None
         prior_q = prior_from_sessions(load_recent_qualifying_sessions(metadata['year'], metadata['round']))
-        model_features, prelock_grid = apply_prelock_grid(model_features, practice_from_lap_details(all_laps), prior_q)
+        model_features, prelock_grid = apply_prelock_grid(model_features, practice_from_lap_details(
+            all_laps, metadata['session'], include_sq=app_config.run.sprint_grid_session == 'SQ'), prior_q)
         Path(_output_path(output_dir, 'prelock_grid.json')).write_text(json.dumps(prelock_grid, indent=2),
                                                                          encoding='utf-8')
         print(f"- pre-qualifying grid: {'practice blend' if prelock_grid['applied'] else prelock_grid['reason']}")

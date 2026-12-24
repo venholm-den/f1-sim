@@ -137,11 +137,22 @@ def prior_from_sessions(sessions) -> list[tuple[pd.Series, pd.Series]]:
     return prior
 
 
-def practice_from_lap_details(all_laps: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
-    """Split the exported weekend lap details into the sessions this candidate reads."""
+SESSION_ORDER = {'FP1': 1, 'SQ': 2, 'FP2': 2, 'FP3': 3}
+
+
+def practice_from_lap_details(all_laps: pd.DataFrame | None, forecast_session: str | None = None,
+                              *, include_sq: bool = False) -> dict[str, pd.DataFrame]:
+    """Split the exported weekend lap details into the sessions this candidate reads.
+
+    Only sessions up to ``forecast_session`` are kept, so re-running a past
+    weekend cannot use later practice. Sprint Qualifying needs ``include_sq``
+    (a lock after it) as well.
+    """
     if all_laps is None or all_laps.empty or 'Session' not in all_laps:
         return {}
-    return {name: group for name, group in all_laps.groupby('Session') if name in PRACTICE_SESSIONS}
+    limit = SESSION_ORDER.get(str(forecast_session).upper(), 3) if forecast_session else 3
+    return {name: group for name, group in all_laps.groupby('Session')
+            if name in PRACTICE_SESSIONS and (include_sq if name == 'SQ' else SESSION_ORDER[name] <= limit)}
 
 
 def apply_prelock_grid(features: pd.DataFrame, practice: Mapping[str, pd.DataFrame],

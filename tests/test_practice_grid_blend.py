@@ -73,3 +73,11 @@ def test_run_config_accepts_the_candidate_and_rejects_unknown_values():
     with pytest.raises(ValueError):
         settings(prelock_grid_model='other')
 
+
+
+def test_lap_details_never_use_sessions_after_the_forecast_session():
+    all_laps = pd.concat([laps(DRIVERS, s) for s in ('FP1', 'FP2', 'FP3', 'SQ')])
+    assert sorted(practice_from_lap_details(all_laps, 'FP2')) == ['FP1', 'FP2']
+    assert sorted(practice_from_lap_details(all_laps, 'FP1')) == ['FP1']
+    assert sorted(practice_from_lap_details(all_laps, 'FP1', include_sq=True)) == ['FP1', 'SQ']
+    assert sorted(practice_from_lap_details(all_laps, 'FP3')) == ['FP1', 'FP2', 'FP3']
