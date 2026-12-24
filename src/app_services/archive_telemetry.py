@@ -11,6 +11,9 @@ from src.app_services import historical_library as library
 from src.venues import canonical_venue
 
 
+MAX_LAP_DIAGONALS = 8
+
+
 def _seconds(series):
     if pd.api.types.is_numeric_dtype(series):
         return pd.to_numeric(series, errors='coerce')
@@ -44,6 +47,12 @@ def _position_samples(position):
     return position.sort_values('seconds').drop_duplicates('seconds')
 
 
+def mostly_frozen(position):
+    """True when a car's feed mostly repeats positions instead of following the car."""
+    moved = np.linalg.norm(np.diff(position[['X', 'Y']].to_numpy(dtype=float), axis=0), axis=1)
+    return len(moved) > 0 and float(np.median(moved)) == 0
+
+
 def _lap_points(position, lap):
     if position.empty:
         return []
@@ -60,6 +69,10 @@ def _lap_points(position, lap):
         return []
     distance = np.r_[0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
     if not math.isfinite(distance[-1]) or distance[-1] <= 0:
+        return []
+    # A broken feed repeats old positions, so its "lap" zig-zags across the circuit.
+    # Real circuits measure up to about five times their own diagonal.
+    if mostly_frozen(position) or distance[-1] > MAX_LAP_DIAGONALS * np.hypot(np.ptp(xy[:, 0]), np.ptp(xy[:, 1])):
         return []
     samples = np.unique(np.linspace(0, len(position)-1, min(450, len(position)), dtype=int))
     s1 = pd.to_numeric(lap.get('Sector1Seconds'), errors='coerce')

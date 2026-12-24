@@ -129,3 +129,15 @@ def test_setup_api_reads_its_workspace_and_resolves_latest_event(tmp_path,monkey
     assert found['event']=='Mexico City Grand Prix' and found['source']=='historical_library'
     with pytest.raises(ValueError,match='supported session'):
         api.setup_track(2021,'latest','INVALID')
+
+
+def test_a_feed_that_repeats_or_zigzags_is_not_used_as_an_outline():
+    lap = pd.Series({'LapStartTimeSeconds': 100., 'LapTimeSeconds': 60.})
+    theta = np.linspace(0, 2*np.pi, 241)
+    good = pd.DataFrame({'seconds': np.linspace(100, 160, 241), 'X': 500*np.cos(theta), 'Y': 500*np.sin(theta)})
+    assert telemetry._lap_points(good, lap)
+    held = good.assign(X=good.X.iloc[::4].reindex(good.index).ffill(), Y=good.Y.iloc[::4].reindex(good.index).ffill())
+    assert telemetry._lap_points(held, lap) == []
+    shuffled = good.sample(frac=1, random_state=1)
+    zigzag = good.assign(X=shuffled.X.to_numpy(), Y=shuffled.Y.to_numpy())
+    assert telemetry._lap_points(zigzag, lap) == []
