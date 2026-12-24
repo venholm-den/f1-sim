@@ -832,7 +832,7 @@ class PortableWebApi:
         self.run_state: dict[str, Any] = {"running": False, "exitCode": None, "log": ""}
         self._jobs = SimulationJobs(Path.cwd())
         self._settings_path = self._jobs.root/'config/app_settings.json'
-        self.ui_preferences = {'auto_reload': False, 'follow_pc_runs': True, 'pc_workspace': ''}
+        self.ui_preferences = {'auto_reload': False, 'follow_pc_runs': True, 'pc_workspace': '', 'theme': 'light'}
         self.last_output = self.default_settings.output_dir
         if self._settings_path.is_file():
             try:
@@ -846,6 +846,7 @@ class PortableWebApi:
                 self.ui_preferences['auto_reload'] = bool(saved.get('auto_reload', False))
                 self.ui_preferences['follow_pc_runs'] = bool(saved.get('follow_pc_runs', True))
                 self.ui_preferences['pc_workspace'] = str(saved.get('pc_workspace', ''))
+                self.ui_preferences['theme'] = 'dark' if saved.get('theme') == 'dark' else 'light'
                 self.last_output = saved.get('last_output', self.default_settings.output_dir)
                 self.base_config['data'].update({key: value for key, value in saved.get('data_paths', {}).items()
                                                 if key in self.base_config['data'] and str(value).lower().endswith('.csv')})
@@ -1027,6 +1028,24 @@ class PortableWebApi:
         options = self.setup_options(int(year), event)
         profile = options['trackProfile']
         return layout(self._jobs.root, int(year), profile['event'], session, profile, allow_reference=True)
+
+    def ui_theme(self) -> str:
+        return self.ui_preferences.get('theme', 'light')
+
+    def set_ui_theme(self, theme: str) -> str:
+        if theme not in {'light', 'dark'}:
+            raise ValueError('Choose the light or dark theme.')
+        self.ui_preferences['theme'] = theme
+        self._persist_preferences()
+        return theme
+
+    def weekend_radar(self, year: int, event: str) -> dict[str, Any]:
+        """Circuit Radar overview: outline, pass hotspots, session movement and profile."""
+        from src.app_services.weekend_radar import weekend_radar
+        options = self.setup_options(int(year), event)
+        profile = options['trackProfile']
+        layout = self.setup_track(int(year), event, 'R')
+        return weekend_radar(self._jobs.root, int(year), profile['event'], layout, profile)
 
     def outputs(self, settings_payload: dict[str, Any] | None = None) -> dict[str, Any]:
         self._sync_fia_reference()

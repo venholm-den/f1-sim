@@ -120,6 +120,7 @@ function savedRunLabel() {
 
 function renderSchedule() {
   const target=$('hubSchedule'), briefing=hub.schedule;
+  if (!target) return renderRadar();
   if (!briefing) {
     target.innerHTML='<div class="empty">Session times appear here once the weekend briefing has run for this Grand Prix.</div>';
     return;
@@ -133,6 +134,7 @@ function renderSchedule() {
 
 function renderHubChampionship() {
   const data=championship.data;
+  if (!$('hubChampionship')) return renderRadar();
   if (!data) { $('hubChampionship').innerHTML=`<div class="empty">${escapeHtml(hub.championshipError || 'Simulating the rest of the season…')}</div>`; return; }
   const rows=data.drivers.filter(r=>r.active!==false && !r.eliminated).slice(0,5);
   renderBarChart('hubChampionship',rows.map(r=>({label:r.name,value:titleShare(r)*100,text:formatCell('title_chance',titleShare(r))})),colors.red,{max:100,unit:'%'});
@@ -140,6 +142,7 @@ function renderHubChampionship() {
 }
 
 function renderHub() {
+  if ($('radar')) return renderRadar();
   const rows=state.outputs.summaryTable?.rows || [], details=state.outputs.details || {}, context=savedRunLabel();
   const sims=details.run?.settings?.n_sims || details.forecastRun?.n_sims;
   $('hubAnswers').innerHTML=answerTiles(hubAnswers(rows, hub.championshipError ? null : championship.data || undefined, {sims, label:`${context.year} ${context.event} · ${context.session}`}));
@@ -168,6 +171,7 @@ async function refreshHub() {
   }));
   // A missing season archive is normal on a fresh install; the panel says so instead of raising a toast.
   if (!championship.data) jobs.push(refreshChampionship().then(()=>{ hub.championshipError=''; }, error=>{ hub.championshipError=error.message || 'Title odds could not be calculated.'; }).finally(()=>{ if (request===hub.request) renderHub(); }));
+  jobs.push(refreshRadar());
   await Promise.all(jobs);
 }
 
