@@ -67,6 +67,18 @@ def seal(root, workspace):
     return manifest
 
 
+def same_interpreter(running, sealed):
+    """The sealed python.exe, or the windowless pythonw.exe beside it.
+
+    Scheduled tasks that run every minute or two use pythonw.exe so no console
+    flashes up. It is the same environment and the same installed packages."""
+    running, sealed = Path(running).resolve(), Path(sealed).resolve()
+    if running == sealed:
+        return True
+    return (running.parent == sealed.parent and running.name.lower() == 'pythonw.exe'
+            and sealed.name.lower() == 'python.exe')
+
+
 def verify(root):
     """Read-only verification. Never repair or silently reseal a runtime."""
     root = Path(root).resolve()
@@ -78,7 +90,7 @@ def verify(root):
                      if actual.get(name) != expected.get(name))
     if changed:
         raise ValueError('Forecast runtime files changed: ' + ', '.join(changed))
-    if Path(sys.executable).resolve() != Path(manifest['python']).resolve():
+    if not same_interpreter(sys.executable, manifest['python']):
         raise ValueError('Forecast runtime Python executable changed.')
     for name, expected_version in manifest['dependencies'].items():
         if version(name) != expected_version:

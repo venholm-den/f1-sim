@@ -125,3 +125,40 @@ def test_verified_runtime_routes_packaged_modules(monkeypatch, tmp_path, mode, m
     assert forecast_runtime.main() == 0
     assert calls[0][0] == 'scripts.' + module
     assert calls[0][1][1:3] == ['--workspace', 'team']
+
+
+def test_poller_sends_alerts_only_inside_the_window(monkeypatch, tmp_path):
+    from src.app_services import fantasy_alerts
+    calls = []
+    monkeypatch.setattr(fantasy_alerts, 'run_alerts',
+                        lambda local, market, **kw: calls.append(kw) or {'status': 'checked', 'requires_review': False})
+    monkeypatch.setattr(fantasy_prelock, 'deadline_tick', lambda local, market: {'status': 'not_due'})
+    assert fantasy_prelock.poll(tmp_path, tmp_path, discord=True) == {'status': 'not_due'}
+    assert not calls
+    monkeypatch.setattr(fantasy_prelock, 'deadline_tick', lambda local, market: {'status': 'saved', 'requires_review': False})
+    assert fantasy_prelock.poll(tmp_path, tmp_path)['status'] == 'saved'
+    assert not calls
+    result = fantasy_prelock.poll(tmp_path, tmp_path, discord=True)
+    assert calls == [{'discord_enabled': True}]
+    assert result['fantasy_alerts']['status'] == 'checked' and result['requires_review'] is False
+
+
+def test_poller_skips_a_run_while_the_hourly_runner_holds_the_lock(monkeypatch, tmp_path):
+    def busy(local, market):
+        raise RuntimeError('Fantasy collection is already running.')
+    monkeypatch.setattr(fantasy_prelock, 'deadline_tick', busy)
+    assert fantasy_prelock.poll(tmp_path, tmp_path, discord=True) == {'status': 'busy'}
+
+
+def test_poller_rejects_discord_without_tick(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys, 'argv', ['fantasy_prelock', '--workspace', str(tmp_path), '--discord'])
+    with pytest.raises(SystemExit):
+        fantasy_prelock.main()
+
+
+def test_windowless_interpreter_beside_the_sealed_one_is_accepted(tmp_path):
+    sealed = tmp_path/'venv/Scripts/python.exe'
+    assert forecast_runtime.same_interpreter(sealed, sealed)
+    assert forecast_runtime.same_interpreter(sealed.with_name('pythonw.exe'), sealed)
+    assert not forecast_runtime.same_interpreter(tmp_path/'other/Scripts/pythonw.exe', sealed)
+    assert not forecast_runtime.same_interpreter(sealed.with_name('python3.exe'), sealed)

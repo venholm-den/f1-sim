@@ -33,7 +33,7 @@ import src.app_services.fantasy_alerts as alerts
 from src.app_services.beta import freeze_snapshot
 from src.fantasy_draws import save_fantasy_draws
 from src.sprint import SQ_GRID_SOURCE, SPRINT_GRID_FILE
-from scripts.fantasy_prelock import deadline_tick
+from scripts.fantasy_prelock import deadline_tick, poll
 
 UTC = timezone.utc
 SRC_MARKET = REPO / 'data/fantasy_market'
@@ -111,6 +111,8 @@ def fake_post(url, content, files, username=None, embeds=None, **_):
     return {'ok': True, 'status': 204}
 alerts.post_files_to_discord = fake_post
 WEBHOOK = 'https://discord.com/api/webhooks/0/rehearsal-not-real'
+import os
+os.environ['FANTASY_DISCORD_WEBHOOK_URL'] = WEBHOOK  # The poller reads it from the environment.
 
 # ---- Forecasts: copy real prospective runs; build a synthetic Singapore SQ run ----
 from src.app_services.automation_feed import forecast_feed
@@ -181,14 +183,22 @@ def save_hand(slot, plan):
 
 def tick(kind):
     before = len(POSTS)
-    try:
-        dl = deadline_tick(WS, WS)
-    except Exception as exc:
-        dl = {'status': 'exception', 'error': repr(exc)}
-    try:
-        al = alerts.run_alerts(WS, WS, discord_enabled=True, webhook_url=WEBHOOK)
-    except Exception as exc:
-        al = {'status': 'exception', 'error': repr(exc)}
+    if kind == 'poll':
+        # The pre-lock task's own entry point, as `prelock --tick --discord` runs it.
+        try:
+            dl = poll(WS, WS, discord=True)
+        except Exception as exc:
+            dl = {'status': 'exception', 'error': repr(exc)}
+        al = dl.get('fantasy_alerts') or {}
+    else:
+        try:
+            dl = deadline_tick(WS, WS)
+        except Exception as exc:
+            dl = {'status': 'exception', 'error': repr(exc)}
+        try:
+            al = alerts.run_alerts(WS, WS, discord_enabled=True, webhook_url=WEBHOOK)
+        except Exception as exc:
+            al = {'status': 'exception', 'error': repr(exc)}
     entry = {'at': now().isoformat(), 'kind': kind, 'deadline': dl.get('status'),
              'teams': {s: t.get('save_status') for s, t in (dl.get('teams') or {}).items()},
              'tool_team': dl.get('tool_team'), 'alerts': {k: (v.get('delivery_state') if isinstance(v, dict) else v)
