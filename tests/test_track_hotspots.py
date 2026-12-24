@@ -126,3 +126,14 @@ def test_frozen_feed_is_recognised():
     held = car.assign(X=car.X.iloc[::4].reindex(car.index).ffill(), Y=car.Y.iloc[::4].reindex(car.index).ffill())
     assert not th.frozen_feed(laps, {'1': car})
     assert th.frozen_feed(laps, {'1': held})
+
+
+def test_red_flag_and_retired_cars_are_not_a_frozen_feed():
+    points = _oval()
+    car, laps = _car(points, 1, [100.0, 100.0, 3000.0, 100.0, 100.0], 0.0)
+    stopped = car.SessionTime.between(210, 3190)
+    car.loc[stopped, ['X', 'Y']] = car.loc[stopped, ['X', 'Y']].iloc[0].to_numpy()
+    parked, _ = _car(points, 2, [100.0] * 30, 0.0)
+    parked.loc[parked.SessionTime > 200, ['X', 'Y']] = [500.0, 0.0]
+    own = laps.iloc[:2].assign(DriverNumber=2)
+    assert not th.frozen_feed(pd.concat([laps, own]), {'1': car, '2': parked})

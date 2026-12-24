@@ -23,10 +23,10 @@ import numpy as np
 import pandas as pd
 
 from src.app_services import historical_library as library
-from src.app_services.archive_telemetry import _position_samples, _seconds, mostly_frozen
+from src.app_services.archive_telemetry import _position_samples, _seconds, MAX_FROZEN_SHARE, frozen_share
 from src.venues import canonical_venue
 
-VERSION = 'track_hotspots_v4'
+VERSION = 'track_hotspots_v5'
 GRID_STEP_SECONDS = 1.0
 MAX_SAMPLE_GAP_SECONDS = 3.0
 SAME_LAP_GAP = 0.05  # laps; larger gaps are lapping, not racing
@@ -251,18 +251,24 @@ def outline_offset(points, positions):
 
 
 def frozen_feed(laps, positions):
-    """True when most cars' positions stood still for most of the race."""
-    starts = pd.to_numeric(laps.LapStartTimeSeconds, errors='coerce')
-    ends = starts + pd.to_numeric(laps.get('LapTimeSeconds', pd.Series(0, index=laps.index)), errors='coerce').fillna(0)
-    frozen = []
-    for table in positions.values():
-        samples = _position_samples(table)
-        if samples.empty:
+    """True when the position feed often held still while the cars were lapping normally.
+
+    Only laps near each driver's usual pace count, so a red flag or a retired
+    car parked beside the track is not mistaken for a broken feed.
+    """
+    shares = []
+    for number, own in laps.groupby(laps.DriverNumber.map(lambda v: str(int(float(v))))):
+        samples = _position_samples(positions.get(number, pd.DataFrame()))
+        starts = pd.to_numeric(own.LapStartTimeSeconds, errors='coerce')
+        times = pd.to_numeric(own.LapTimeSeconds, errors='coerce')
+        usual = times <= 1.5 * times.median()
+        if samples.empty or not usual.any():
             continue
-        samples = samples[samples.seconds.between(starts.min(), ends.max())]
-        if len(samples) >= 20:
-            frozen.append(mostly_frozen(samples))
-    return bool(frozen) and float(np.mean(frozen)) > .5
+        running = [frozen_share(samples[samples.seconds.between(start, start + time)])
+                   for start, time in zip(starts[usual], times[usual]) if math.isfinite(start)]
+        if running:
+            shares.append(float(np.mean(running)))
+    return bool(shares) and float(np.median(shares)) > MAX_FROZEN_SHARE
 
 
 def _pool_races(found_by_race):
@@ -303,7 +309,7 @@ def circuit_hotspots(root, year, event, points, venue=None, seasons=4):
             if len(positions) < 2:
                 continue
             status = read('track_status') if 'track_status' in files else None
-            laps = read('laps')
+            laps = read('laps').dropna(subset=['DriverNumber'])
             problem = ('frozen positions' if frozen_feed(laps, positions)
                        else 'shifted coordinates' if outline_offset(points, positions) > MAX_OUTLINE_OFFSET else None)
             found = [] if problem else race_passes(points, laps, positions, status)

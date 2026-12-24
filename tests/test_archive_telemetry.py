@@ -141,3 +141,8 @@ def test_a_feed_that_repeats_or_zigzags_is_not_used_as_an_outline():
     shuffled = good.sample(frac=1, random_state=1)
     zigzag = good.assign(X=shuffled.X.to_numpy(), Y=shuffled.Y.to_numpy())
     assert telemetry._lap_points(zigzag, lap) == []
+    # The feed freezes for two seconds at racing speed, then leaps to catch up.
+    fast = good.assign(X=good.X * 14, Y=good.Y * 14)
+    assert telemetry._lap_points(fast, lap)
+    fast.loc[100:108, ['X', 'Y']] = fast.loc[100, ['X', 'Y']].to_numpy()
+    assert telemetry._lap_points(fast, lap) == []
